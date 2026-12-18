@@ -16,6 +16,9 @@ targets:
         type: group
       - path: Hermes/bridge
         type: group
+      - path: Hermes/build/LinuxDesktop
+        type: folder
+        buildPhase: resources
       - path: Hermes/build/app
         type: folder
         buildPhase: resources

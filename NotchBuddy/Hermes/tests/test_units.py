@@ -132,8 +132,16 @@ class FakeRegistry:
 
 
 iphone.IPhone(fake).register(FakeRegistry())
-check("thirteen iPhone tools (the alerts too), in Coucou's toolset", len(registered) == 13 and "iphone_alerts" in registered
+check("fourteen iPhone tools including Linux, in Coucou's toolset", len(registered) == 14 and "iphone_alerts" in registered
       and all(t == "coucou" for t, _, _ in registered.values()))
+linux = registered["iphone_linux"][2]
+check("Linux is routed to the device, never the Python host", json.loads(linux({"command": "pwd", "action": "mail"})) == {"ok": True}
+      and fake.asked[-1] == ("iphone", {"action": "linux", "command": "pwd"}))
+count = len(fake.asked)
+check("bad commands cannot reach the app", all("error" in json.loads(linux({"command": cmd}))
+      for cmd in ("", " ", "x" * 4097, 7, "a\0b")) and len(fake.asked) == count)
+registered["iphone_status"][2]({"action": "linux"})
+check("other actions cannot impersonate Linux", fake.asked[-1] == ("iphone", {"action": "status"}))
 out = registered["iphone_notify"][2]({"title": "Água", "in_seconds": 60, "body": None})
 check("the action and its arguments go to the app", fake.asked[-1] == ("iphone", {"action": "notify", "title": "Água", "inSeconds": 60}))
 check("the app's answer to the model", json.loads(out) == {"ok": True})

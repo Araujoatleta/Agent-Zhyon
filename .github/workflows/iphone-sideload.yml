@@ -185,6 +185,7 @@ jobs:
           test -d "$APP/Frameworks/Python.framework"
           # The local brain's engine (llama.cpp), which a downloaded model runs on.
           test -f "$APP/Frameworks/llama.framework/llama"
+          test -s "$APP/LinuxDesktop/desktop.html"
           ls "$APP/Frameworks" | wc -l
           test -z "$(find "$APP" -name '*.so' | head -1)" || { echo "::error::a .so is left outside Frameworks"; find "$APP" -name '*.so' | head; exit 1; }
           mkdir Payload
@@ -325,7 +326,7 @@ jobs:
   # (git fetch origin refs/axyon-screens/latest). The only job that writes, and only that ref.
   screens:
     needs: hermes-simulator
-    if: always() && github.event_name != 'pull_request'
+    if: always() && github.event_name != 'pull_request' && github.ref_name != 'feat/axyon-iphone-linux'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

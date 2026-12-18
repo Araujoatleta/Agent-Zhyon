@@ -84,6 +84,7 @@ struct AXYONTabs: View {
                     #if targetEnvironment(simulator)
                     // CI's screenshots: the core and each of its powers (AXYONNucleus.swift).
                     switch AXYONTestScreen.base {
+                    case "core-linux": AXYONLinuxView()
                     case "core": AXYONNucleusView()
                     case "core-memory": AXYONMemoryView()
                     case "core-ears": AXYONEarsView()
@@ -266,6 +267,9 @@ struct HermesChatView: View {
         .axyonBackdrop(intensity: 0.6)
         .safeAreaInset(edge: .bottom) { composer }
         .navigationTitle("AXYON")
+        .sheet(item: Binding(get: { AXYONLinux.shared.pending }, set: { if $0 == nil { AXYONLinux.shared.cancelRequest() } })) { ask in
+            NavigationStack { AXYONLinuxView(request: ask) }
+        }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .principal) { title }
@@ -291,6 +295,7 @@ struct HermesChatView: View {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
                     Button { brainOpen = true } label: { Label("Brain", systemImage: "brain.head.profile") }
+                    NavigationLink { AXYONLinuxView() } label: { Label("Linux", systemImage: "terminal") }
                     Toggle(isOn: $readAloud) {
                         Label("Read answers to spoken messages aloud", systemImage: "speaker.wave.2")
                     }

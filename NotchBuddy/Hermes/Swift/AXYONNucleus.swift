@@ -129,6 +129,7 @@ struct AXYONNucleusView: View {
             VStack(alignment: .leading, spacing: 18) {
                 chip
                 LazyVGrid(columns: columns, spacing: 12) {
+                    power("Linux", "Terminal, arquivos e IA neste iPhone", "terminal.fill") { AXYONLinuxView() }
                     power(String(localized: "Eyes"), String(localized: "The camera through vision models, live"), "eye.fill") { AXYONEyesView() }
                     power(String(localized: "Ears"), ears.transcripts.isEmpty ? String(localized: "Hours of audio into text")
                                                                               : String(localized: "\(ears.transcripts.count) transcripts"), "waveform") { AXYONEarsView() }

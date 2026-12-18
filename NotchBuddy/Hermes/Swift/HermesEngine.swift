@@ -282,6 +282,7 @@ final class HermesEngine {
             conversation.interrupt(answer, reason: Self.describe(error))
         }
         conversation.interrupt(answer, reason: String(localized: "The answer stopped there: AXYON closed before it ended."))
+        AXYONLinux.shared.cancelRequest()
         acting = false
         answering = nil
         runID = nil
@@ -294,6 +295,7 @@ final class HermesEngine {
     }
 
     func stop() {
+        AXYONLinux.shared.cancelRequest()
         guard let runID else {
             runTask?.cancel()
             return

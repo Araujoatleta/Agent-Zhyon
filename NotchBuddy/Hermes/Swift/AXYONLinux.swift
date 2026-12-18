@@ -1,0 +1,293 @@
+import SwiftUI
+import UniformTypeIdentifiers
+import WebKit
+
+/// One Linux guest at a time. It only sees the emulated 9p tree, never a native path.
+/// The web browser below has a separate process context and no message handlers.
+@MainActor
+@Observable
+final class AXYONLinux: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDelegate {
+    static let shared = AXYONLinux()
+    struct Request: Identifiable {
+        let id = UUID()
+        let command: String
+        let turn: String
+    }
+    struct Export: Identifiable {
+        let id = UUID()
+        let file: URL
+    }
+
+    private(set) var pending: Request?
+    private(set) var ready = false
+    private(set) var running = false
+    private(set) var result: String?
+    private(set) var web: WKWebView?
+    var problem: String?
+    var importing = false
+    var exporting: Export?
+    @ObservationIgnored private var decision: CheckedContinuation<Data, Never>?
+    @ObservationIgnored private var timeout: Task<Void, Never>?
+    @ObservationIgnored private var modelTask: Task<Void, Never>?
+    @ObservationIgnored private var diskLoaded = false
+    @ObservationIgnored private var response = Data()
+    private let disk = HermesEngine.home.deletingLastPathComponent()
+        .appendingPathComponent("AXYON/Linux", isDirectory: true).appendingPathComponent("workspace-v1.json")
+    private var document: URL? {
+        Bundle.main.url(forResource: "desktop", withExtension: "html", subdirectory: "LinuxDesktop")
+    }
+
+    func open() {
+        if web != nil { resume(); return }
+        guard let document else { problem = "Linux não está incluído nesta versão."; return }
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = .nonPersistent()
+        config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "linux")
+        let view = WKWebView(frame: .zero, configuration: config)
+        view.navigationDelegate = self
+        view.scrollView.contentInsetAdjustmentBehavior = .never
+        view.isOpaque = false
+        view.backgroundColor = .clear
+        web = view
+        view.loadFileURL(document, allowingReadAccessTo: document.deletingLastPathComponent())
+    }
+
+    func shutDown() {
+        cancelRequest()
+        stopModel()
+        web?.configuration.userContentController.removeScriptMessageHandler(forName: "linux", contentWorld: .page)
+        web?.stopLoading()
+        web = nil
+        ready = false
+        diskLoaded = false
+    }
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        guard web === webView else { return }
+        shutDown()
+        problem = "O iOS encerrou a máquina. Abra novamente para recuperar /mnt."
+    }
+
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
+                 decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void) {
+        let url = action.request.url
+        let local = action.targetFrame?.isMainFrame == true && url?.isFileURL == true &&
+            url?.standardizedFileURL == document?.standardizedFileURL
+        let preview = action.targetFrame?.isMainFrame == false && url?.scheme == "about"
+        decisionHandler(local || preview ? .allow : .cancel)
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        problem = error.localizedDescription
+    }
+
+    /// Inputs always go through the WebKit argument serializer, including commands and workspace contents.
+    private func call(_ body: String, _ args: [String: Any] = [:]) {
+        web?.callAsyncJavaScript(body, arguments: args, in: nil, in: .page) { [weak self] result in
+            if case .failure(let error) = result { self?.problem = error.localizedDescription }
+        }
+    }
+
+    func resume() {
+        if ready { call("linux.resume()"); updateModel() }
+    }
+
+    func suspend() {
+        if ready { call("return linux.suspend()") }
+    }
+
+    func updateModel() {
+        let brain = AXYONLocalBrain.shared
+        call("linux.model(name)", ["name": brain.canThink ? brain.engine : ""])
+    }
+
+    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage,
+                               replyHandler: @escaping @MainActor @Sendable (Any?, String?) -> Void) {
+        guard message.webView === web, message.frameInfo.isMainFrame, message.frameInfo.request.url?.isFileURL == true,
+              let body = message.body as? [String: Any], let kind = body["kind"] as? String else {
+            replyHandler(nil, "Origem inválida."); return
+        }
+        let value = body["value"] as? String ?? ""
+        let fields = body["value"] as? [String: String] ?? [:]
+        do {
+            switch kind {
+            case "loaded":
+                ready = false
+                diskLoaded = false
+                try FileManager.default.createDirectory(at: disk.deletingLastPathComponent(), withIntermediateDirectories: true)
+                let json = FileManager.default.fileExists(atPath: disk.path) ? try String(contentsOf: disk, encoding: .utf8) : "[]"
+                try validate(json)
+                diskLoaded = true
+                call("linux.launch(snapshot)", ["snapshot": json])
+                updateModel()
+            case "save":
+                guard diskLoaded else { throw CocoaError(.fileReadCorruptFile) }
+                try validate(value)
+                try Data(value.utf8).write(to: disk, options: [.atomic, .completeFileProtection])
+            case "ready":
+                ready = true
+                #if targetEnvironment(simulator)
+                if AXYONTestScreen.base == "core-linux" { verifyInSimulator() }
+                #endif
+            case "import":
+                if pending == nil { importing = true }
+            case "export":
+                guard pending == nil, let name = fields["name"], name == (name as NSString).lastPathComponent,
+                      !name.isEmpty, !name.hasPrefix("."), !name.contains("/"), !name.contains("\\"),
+                      let encoded = fields["data"], encoded.utf8.count < 1_400_000,
+                      let bytes = Data(base64Encoded: encoded), bytes.count <= 1_048_576 else {
+                    throw CocoaError(.fileWriteInvalidFileName)
+                }
+                let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                let file = folder.appendingPathComponent(name)
+                try bytes.write(to: file, options: [.atomic, .completeFileProtection])
+                exporting = Export(file: file)
+            case "ask":
+                draft(fields)
+            case "cancel":
+                stopModel()
+            default:
+                replyHandler(nil, "Ação desconhecida."); return
+            }
+            replyHandler(true, nil)
+        } catch {
+            problem = error.localizedDescription
+            replyHandler(nil, error.localizedDescription)
+        }
+    }
+
+    private func validate(_ json: String) throws {
+        guard json.utf8.count < 4_500_000,
+              let entries = try JSONSerialization.jsonObject(with: Data(json.utf8)) as? [[String: Any]],
+              entries.count <= 128 else { throw CocoaError(.fileReadCorruptFile) }
+        for entry in entries {
+            guard let path = entry["name"] as? String, !path.hasPrefix("/"),
+                  !path.split(separator: "/").contains(".."),
+                  entry["dir"] as? Bool == true || entry["data"] is String else { throw CocoaError(.fileReadCorruptFile) }
+        }
+    }
+
+    func bring(_ name: String, data: Data) {
+        guard ready, data.count <= 1_048_576 else { problem = "Aguarde o Linux e use um arquivo de até 1 MiB."; return }
+        call("return linux.receive(name, contents)", ["name": name, "contents": data.base64EncodedString()])
+    }
+
+    func importFile(_ url: URL) {
+        let access = url.startAccessingSecurityScopedResource()
+        defer { if access { url.stopAccessingSecurityScopedResource() } }
+        do {
+            let handle = try FileHandle(forReadingFrom: url)
+            defer { try? handle.close() }
+            let data = try handle.read(upToCount: 1_048_577) ?? Data()
+            bring(url.lastPathComponent, data: data)
+        } catch { problem = error.localizedDescription }
+    }
+
+    private func draft(_ fields: [String: String]) {
+        guard modelTask == nil else { return }
+        let command = fields["mode"] == "command"
+        modelTask = Task {
+            defer { modelTask = nil }
+            do {
+                let text = try await AXYONLocalBrain.shared.linuxDraft(question: fields["question"] ?? "",
+                                                                     excerpt: fields["context"] ?? "", command: command)
+                try Task.checkCancellation()
+                call("linux.reply(text, command)", ["text": text, "command": command])
+            } catch {
+                call("linux.reply(text, false)", ["text": Task.isCancelled ? "Interrompido." : error.localizedDescription])
+            }
+        }
+    }
+
+    private func stopModel() {
+        if let modelTask { modelTask.cancel(); AXYONLocalBrain.shared.stop() }
+    }
+
+    // Approval and output release are distinct. A scheduled job cannot consent on behalf of its owner.
+    func propose(_ command: String) async -> Data {
+        guard let turn = HermesEngine.shared.answering, UIApplication.shared.applicationState == .active,
+              pending == nil, !command.isEmpty, command.unicodeScalars.count <= 4096,
+              !command.unicodeScalars.contains(where: { ($0.value < 32 && $0.value != 10 && $0.value != 9)
+                  || (0x202A...0x202E).contains($0.value) || (0x2066...0x2069).contains($0.value) }) else {
+            return HermesArms.data(["error": "Linux needs an active chat, one valid command and explicit approval."])
+        }
+        let request = Request(command: command, turn: turn)
+        return await withCheckedContinuation { continuation in
+            decision = continuation
+            pending = request
+            timeout = Task {
+                try? await Task.sleep(for: .seconds(105))
+                if !Task.isCancelled, pending?.id == request.id { cancelRequest() }
+            }
+        }
+    }
+
+    func execute(_ request: Request) {
+        guard let web, ready, !running, result == nil, pending?.id == request.id,
+              HermesEngine.shared.answering == request.turn, UIApplication.shared.applicationState == .active else { return }
+        running = true
+        web.callAsyncJavaScript("linux.resume(); return await linux.run(script)", arguments: ["script": request.command],
+                                in: nil, in: .page) { [weak self] reply in
+            guard let self, self.pending?.id == request.id else { return }
+            self.running = false
+            switch reply {
+            case .success(let value):
+                guard let dict = value as? [String: Any], let code = dict["code"] as? Int else {
+                    self.result = (value as? [String: Any])?["error"] as? String ?? "Sem resultado."
+                    self.response = HermesArms.data(["error": self.result ?? "Failed"])
+                    return
+                }
+                let text = String((dict["output"] as? String ?? "").prefix(6000))
+                let warning = dict["warning"] as? String ?? ""
+                self.response = HermesArms.data(["exitCode": code, "output": text, "warning": warning])
+                self.result = "Saída \(code)\n" + text + (warning.isEmpty ? "" : "\n" + warning)
+            case .failure(let error):
+                self.result = error.localizedDescription
+                self.response = HermesArms.data(["error": error.localizedDescription])
+            }
+        }
+    }
+
+    func finish(_ id: UUID, share: Bool) {
+        guard pending?.id == id else { return }
+        let value = share && result != nil ? response : HermesArms.data(["error": "Approval denied, expired or output withheld. Do not retry."])
+        if running { call("linux.stop()") }
+        timeout?.cancel()
+        timeout = nil
+        let reply = decision
+        decision = nil
+        pending = nil
+        result = nil
+        running = false
+        response = Data()
+        reply?.resume(returning: value)
+    }
+
+    func cancelRequest() {
+        if let id = pending?.id { finish(id, share: false) }
+    }
+
+    #if targetEnvironment(simulator)
+    private func verifyInSimulator() {
+        let js = """
+        const res = await linux.run("mkdir -p projeto; echo 'AXYON' > projeto/teste.txt; cat projeto/teste.txt; lua -e 'print(6*7)'");
+        if (res.code || !res.output.includes("AXYON") || !res.output.includes("42") || res.warning) throw Error("Linux smoke test failed");
+        return res.output;
+        """
+        web?.callAsyncJavaScript(js, arguments: [:], in: nil, in: .page) { [weak self] value in
+            guard case .success(let output) = value, let text = output as? String else {
+                self?.problem = "Falha no teste do Linux."; return
+            }
+            let file = FileManager.default.temporaryDirectory.appendingPathComponent("axyon-linux-ok")
+            try? Data(text.utf8).write(to: file)
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(8))
+                self?.call("return linux.report()")
+                try? await Task.sleep(for: .seconds(9))
+                self?.call("linux.page('files')")
+            }
+        }
+    }
+    #endif
+}

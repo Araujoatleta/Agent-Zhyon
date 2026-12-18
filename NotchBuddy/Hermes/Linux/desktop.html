@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' 'unsafe-eval'; style-src 'unsafe-inline'; frame-src 'self' about:; img-src data:; form-action 'none'; base-uri 'none'">
+<title>Linux · AXYON</title>
+<style>@@css@@</style>
+</head>
+<body>
+<main>
+<header>
+  <div id="mark" aria-hidden="true">›_</div>
+  <div><strong id="headline">Linux</strong><div id="status" role="status">Carregando o computador…</div></div>
+  <button id="info" aria-label="Sobre o Linux">ⓘ</button>
+</header>
+<nav aria-label="Área de trabalho">
+  <button data-page="shell" aria-pressed="true">Terminal</button>
+  <button data-page="files">Arquivos</button>
+  <button data-page="preview">Prévia</button>
+  <button data-page="brain">IA local</button>
+</nav>
+<div id="notice" role="alert" hidden></div>
+<section id="shell">
+  <div id="terminal" role="log" aria-label="Saída do Linux"></div>
+  <div id="shortcuts" class="row scroll">
+    <button data-command="uname -a; id; pwd">Sistema</button>
+    <button data-command="ls -lah">Listar</button>
+    <button data-command="free -m; df -h /mnt">Memória</button>
+    <button data-command="lua -e 'print(2^16)'">Lua</button>
+    <button id="report">Gerar relatório</button>
+    <button id="clear">Limpar</button>
+  </div>
+  <form id="run" class="row">
+    <textarea id="command" rows="1" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Comando em /mnt" maxlength="12000" aria-label="Comando Linux"></textarea>
+    <button id="go" class="primary" disabled aria-label="Executar">↑</button>
+    <button id="halt" type="button" hidden aria-label="Interromper">■</button>
+  </form>
+</section>
+<section id="files" hidden>
+  <div class="row"><strong>/mnt</strong><span id="size"></span><span class="space"></span><button id="upload">Importar</button><button id="new" class="primary">Novo</button></div>
+  <input type="file" id="file" hidden>
+  <div id="list" class="pane"></div>
+  <small>Os arquivos de /mnt ficam neste dispositivo. O restante do Linux é temporário.</small>
+</section>
+<section id="edit" hidden>
+  <div class="row"><button id="back">‹ Voltar</button><input id="filename" autocorrect="off" autocapitalize="off" aria-label="Nome do arquivo" placeholder="nota.txt"></div>
+  <textarea id="text" class="pane" autocapitalize="off" spellcheck="false" autocorrect="off" aria-label="Editor"></textarea>
+  <div class="row scroll"><button id="save" class="primary">Salvar</button><button id="show">Visualizar</button><button id="export">Exportar</button><button id="analyze">Analisar</button></div>
+</section>
+<section id="preview" hidden>
+  <div class="row"><select id="pick" aria-label="Escolha o arquivo"></select><button id="open">Editar</button></div>
+  <iframe sandbox="" id="frame" class="pane" title="Prévia sem scripts" referrerpolicy="no-referrer"></iframe>
+  <small>Prévia offline · HTML, CSV e texto. Scripts desativados.</small>
+</section>
+<section id="brain" hidden>
+  <div class="pane">
+    <h2 id="model">Cérebro local</h2>
+    <p id="advice">O modelo do AXYON trabalha no iPhone. Revise o comando antes de executar.</p>
+    <div id="context"></div>
+    <pre id="answer"></pre>
+    <button id="review" hidden>Revisar no terminal →</button>
+  </div>
+  <textarea id="question" rows="3" maxlength="1600" placeholder="Ex. Como somar os valores do CSV com awk?" aria-label="Pergunta à IA local"></textarea>
+  <div class="row"><button id="ask" class="primary">Perguntar</button><button id="suggest">Sugerir comando</button><button id="cancel" hidden>Parar</button></div>
+</section>
+<dialog id="about">
+  <h2>Linux no AXYON</h2>
+  <p>Buildroot Linux · x86 · 96 MiB. Máquina emulada e isolada. Não acessa a rede, as senhas ou o sistema do iPhone.</p>
+  <p>Cada execução inicia um shell em /mnt. Use uma linha ou cole um script. A pasta aceita até 128 arquivos e diretórios, 1 MiB por arquivo, 3 MiB no total. Links e arquivos especiais não são salvos.</p>
+  <p>Para restaurar a última cópia salva de /mnt, reinicie a máquina. Dados fora de /mnt serão perdidos.</p>
+  <details><summary>Créditos e licença</summary><p>Linux 6.8.12 e BusyBox · Buildroot de copy.sh · SeaBIOS · VGA BIOS · v86 0.5.494</p><pre>@@license@@</pre></details>
+  <div class="row"><button id="restart">Reiniciar Linux</button><button id="close" class="primary">Fechar</button></div>
+</dialog>
+</main>
+<!-- Use v86's built-in timer scheduler. WebKit may fail to start a blob worker from a file URL. -->
+<script>(function(Worker){@@engine@@
+}).call(window, undefined);</script>
+<script>
+const images={wasm:"@@wasm@@",fallback:"@@fallback@@",bios:"@@bios@@",vga:"@@vga@@",linux:"@@linux@@"};
+</script>
+<script>@@desktop@@</script>
+</body>
+</html>

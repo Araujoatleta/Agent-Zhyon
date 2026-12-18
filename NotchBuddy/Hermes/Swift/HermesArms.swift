@@ -40,6 +40,7 @@ enum HermesArms {
         let action = r["action"] as? String ?? ""
         let request = data(r)
         switch action {
+        case "linux": return await AXYONLinux.shared.propose(r["command"] as? String ?? "")
         case "notify": return await notify(request)
         case "reminders": return await reminders(request)
         case "calendar": return await calendar(request)

@@ -247,6 +247,24 @@ open_app() {  # screen
         xcrun simctl launch "$DEVICE" "$BUNDLE" >/dev/null 2>&1
 }
 DATA="$(data_dir)"
+if [ "${GITHUB_REF_NAME:-}" = "feat/axyon-iphone-linux" ]; then
+    open_app core-linux || fail "cannot open Linux"
+    for i in $(seq 1 120); do
+        [ -s "$DATA/tmp/axyon-linux-ok" ] && break
+        sleep 1
+    done
+    sleep 1
+    xcrun simctl io "$DEVICE" screenshot "$SHOTS/01-terminal.png"
+    grep -q 42 "$DATA/tmp/axyon-linux-ok" || fail "Linux did not run Lua"
+    cat "$DATA/tmp/axyon-linux-ok"
+    sleep 10
+    xcrun simctl io "$DEVICE" screenshot "$SHOTS/02-preview.png"
+    sleep 9
+    xcrun simctl io "$DEVICE" screenshot "$SHOTS/03-files.png"
+    kill "$MODEL_PID" 2>/dev/null || true
+    xcrun simctl terminate "$DEVICE" "$BUNDLE" || true
+    exit 0
+fi
 if [ -n "$DATA" ] && mkdir -p "$DATA/tmp" 2>/dev/null; then
     cp "$HERE/screens/trades.json" "$DATA/tmp/axyon-trades.json" || true
     cp "$HERE/screens/verdict.json" "$DATA/tmp/axyon-verdict.json" || true

@@ -41,6 +41,9 @@ PYTHON="$OUT/venv/bin/python"
 
 step() { echo; echo "── $* ──"; }
 
+step "Offline Linux desktop"
+"$PYTHON" "$HERE/Linux/package.py"
+
 # ── CPython for iOS ──────────────────────────────────────────────────────────
 step "Python 3.14 for iOS"
 XCF="$OUT/support/Python.xcframework"
