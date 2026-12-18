@@ -323,8 +323,12 @@ Tailscale on both ([IPHONE_PC.md](IPHONE_PC.md)).
 ## What iOS does not allow
 
 iOS suspends an app soon after it leaves the screen: Hermes thinks while AXYON is open, and an answer under way gets
-the half minute iOS grants to end, then a notification brings it. iOS lets no app run other programs: Hermes'
-terminal, code execution, its own browser and file tools that go through a shell are not on the iPhone.
+the half minute iOS grants to end, then a notification brings it. **Chat → … → Linux** opens
+an offline Buildroot guest with BusyBox and Lua. The guest has an isolated shell and a persistent
+`/mnt` workspace (128 entries, 1 MiB per file, 3 MiB total). The globe opens a separate HTTPS
+browser. The local model can suggest commands. Hermes can request a script through `iphone_linux`,
+with separate approval to run it and to share its output with the configured provider.
+See the [Portuguese walkthrough](IPHONE_HERMES.pt-BR.md#computador-linux-no-iphone).
 
 **Computer use** (the mouse and keyboard Hermes drives through cua-driver on a Mac or a PC) cannot exist on an
 iPhone: iOS lets no app see or touch another app's screen, sideloaded or not. What comes closest: **Shortcuts**

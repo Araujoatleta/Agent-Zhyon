@@ -15,6 +15,43 @@ continua sendo uma opção: pareado, ele acrescenta a casa dele, os agentes (Cla
 4. No iOS 16 ou mais novo, na primeira vez: **Ajustes → Privacidade e Segurança → Modo de Desenvolvedor** → ligue (o
    iPhone reinicia e pergunta de novo: confirme).
 
+## Computador Linux no iPhone
+
+Em **Chat → … → Linux**, espere o terminal exibir a versão do kernel e `/mnt`.
+Também dá para abrir **Linux** na grade do núcleo. O app traz o emulador v86, o kernel
+e o sistema Buildroot no próprio IPA. Para conferir, ligue o modo avião e execute
+
+```sh
+mkdir -p projeto
+lua -e 'print(6*7)' > projeto/resposta.txt
+cat projeto/resposta.txt
+```
+
+Abra **Arquivos** e toque em **projeto/resposta.txt**. O conteúdo esperado é `42`.
+Feche o app, abra novamente e rode `cat projeto/resposta.txt`. Em **Terminal**, deslize
+os atalhos para encontrar **Gerar relatório**. O Linux cria um HTML e abre a prévia.
+
+* **Terminal** executa scripts BusyBox sh com Lua e awk. Cada execução começa em
+  `/mnt`, sem entrada interativa, com limite de 25 segundos e 32 KiB de saída.
+  A máquina tem 96 MiB de RAM emulada. O iOS pode suspendê-la quando o app sair da tela.
+* **Arquivos** importa, cria, edita e exporta documentos. Só `/mnt` persiste entre
+  inicializações, com até 128 itens, 1 MiB por arquivo e 3 MiB ao todo. Links e arquivos
+  especiais ficam de fora. Se o salvamento falhar, reduza o conteúdo antes de sair.
+* **Globo** abre um navegador HTTPS separado. Digite uma pesquisa para abrir o Google.
+  **Salvar texto em /mnt** copia o endereço, o título e até 120 mil caracteres da página.
+  A pesquisa precisa de internet. O Linux permanece sem rede.
+* **IA local** usa o modelo selecionado em **Cérebro local**. No iPhone 14 Pro Max,
+  escolha um GGUF já instalado ou baixe um pelo catálogo antes de desconectar.
+  Para resumir um arquivo, abra-o e toque em **Analisar**. A IA recebe os primeiros
+  3.800 caracteres. **Sugerir comando** permite revisar e editar o script no terminal.
+* **Chat do Hermes** usa o provedor configurado no próprio chat. Peça “Use iphone_linux
+  para rodar uname -sr”. Revise o comando antes de aprovar. Ele pode alterar arquivos.
+  Depois, confira a saída e decida se quer enviá-la ao provedor ou recusá-la.
+
+O código de empacotamento em `NotchBuddy/Hermes/Linux/package.py` verifica SHA-256
+dos arquivos na compilação. O botão de informações do terminal inclui os créditos,
+a licença do v86 e a opção de reiniciar a máquina.
+
 ## Primeiro uso
 
 1. Abra o AXYON. O orbe acorda: o Hermes leva alguns segundos para iniciar dentro do iPhone na primeira vez.
@@ -379,8 +416,8 @@ Fora de casa, use o Tailscale nos dois ([IPHONE_PC.pt-BR.md](IPHONE_PC.pt-BR.md)
 
 - O iOS suspende os apps pouco depois de saírem da tela: o Hermes pensa com o AXYON aberto. Uma resposta em andamento
   ganha o meio minuto que o iOS dá para terminar, e uma notificação traz a resposta.
-- O iOS não deixa um app rodar outros programas: o terminal do Hermes, a execução de código, o navegador dele e as
-  ferramentas de arquivo que passam por um shell não existem no iPhone (no computador, sim).
+- O shell emulado só enxerga o sistema Linux e os arquivos copiados para ele.
+  O Hermes precisa de aprovação para executar scripts nele. O navegador fica separado.
 - **Uso do computador** (o mouse e o teclado que o Hermes usa pelo cua-driver no Mac ou no PC) não tem como existir
   no iPhone: o iOS não deixa nenhum app ver ou tocar na tela de outro app, com sideload ou não. O que mais chega perto:
   os **Atalhos** (*"roda o meu atalho…"*: os Atalhos alcançam quase todo ajuste e muitos apps), os links que abrem um
