@@ -52,6 +52,46 @@ O código de empacotamento em `NotchBuddy/Hermes/Linux/package.py` verifica SHA-
 dos arquivos na compilação. O botão de informações do terminal inclui os créditos,
 a licença do v86 e a opção de reiniciar a máquina.
 
+### Tarefas com o Linux
+
+Em **Linux → Tarefas**, experimente **Planilha de exemplo**. Revise e execute a primeira
+etapa. Feche e reabra o aplicativo se quiser testar a retomada. A segunda etapa usa
+Lua para somar as despesas por categoria. Abra `totais.csv` no registro. O gráfico
+deve mostrar Livros (107), Transporte (54) e Café (35). Os dados são de demonstração.
+**Inventário do projeto** usa `du` no Linux e grava a lista de tamanhos em KiB.
+Ambas as opções funcionam sem modelo e sem rede.
+
+Com um modelo em **Cérebro local**, descreva um objetivo e toque em **Planejar com IA**.
+O modelo recebe nomes de arquivos e trechos do histórico da tarefa, inclusive erros,
+e propõe uma etapa de cada vez. Leia o script inteiro e edite se necessário.
+**Executar etapa** libera só aquele script. O ciclo para em até cinco execuções.
+Uma interrupção não autoriza a próxima etapa. Confira os arquivos e a saída mesmo
+quando o modelo disser que terminou. Os modelos pequenos podem repetir comandos
+ou não seguir o formato esperado. Use **Replanejar** se necessário.
+
+O app mantém o último registro no iPhone, incluindo comandos e trechos da saída.
+**Salvar registro** cria uma cópia em texto no espaço de trabalho. Para compartilhá-la,
+abra o documento no editor e toque em **Exportar**. **Nova** descarta o registro
+da última tarefa e mantém seus arquivos.
+
+**Restaurar** substitui todo o conteúdo de `/mnt` pelo que havia antes da primeira
+etapa da última tarefa ou do último comando aprovado do Hermes. Há uma única cópia.
+Veja a data antes de confirmar. Edições posteriores também serão desfeitas.
+Comandos digitados diretamente no terminal não criam pontos de recuperação.
+
+### Comparar fontes no aparelho
+
+No globo, abra uma página HTTPS e toque em **Salvar texto em /mnt**. Repita para
+as outras fontes. Em **Arquivos → Preparar pesquisa com páginas salvas**, marque de
+uma a quatro páginas e escolha **Levar para IA local**. Edite a pergunta e toque em
+**Perguntar**. A IA recebe até 3.750 caracteres divididos entre as fontes. A opção
+**Salvar em /mnt** inclui títulos e URLs no final da resposta. Esses links indicam o
+material fornecido ao modelo. Confira se cada conclusão corresponde à fonte citada.
+
+O gráfico CSV apresenta até seis valores da segunda coluna, ordenados por magnitude,
+considerando as primeiras 249 linhas de dados. A primeira linha deve conter o cabeçalho.
+O cálculo de totais é feito pelo script na tarefa de exemplo.
+
 ## Primeiro uso
 
 1. Abra o AXYON. O orbe acorda: o Hermes leva alguns segundos para iniciar dentro do iPhone na primeira vez.
