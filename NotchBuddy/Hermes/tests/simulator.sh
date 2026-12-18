@@ -257,10 +257,20 @@ if [ "${GITHUB_REF_NAME:-}" = "feat/axyon-iphone-linux" ]; then
     xcrun simctl io "$DEVICE" screenshot "$SHOTS/01-terminal.png"
     grep -q 42 "$DATA/tmp/axyon-linux-ok" || fail "Linux did not run Lua"
     cat "$DATA/tmp/axyon-linux-ok"
-    sleep 10
-    xcrun simctl io "$DEVICE" screenshot "$SHOTS/02-preview.png"
-    sleep 9
-    xcrun simctl io "$DEVICE" screenshot "$SHOTS/03-files.png"
+    previous="$SHOTS/01-terminal.png"
+    for screen in 02-preview 03-files 04-editor; do
+        name="${screen#*-}"
+        touch "$DATA/tmp/axyon-show-$name"
+        for i in $(seq 1 60); do
+            [ -s "$DATA/tmp/axyon-shown-$name" ] && break
+            sleep 1
+        done
+        [ -s "$DATA/tmp/axyon-shown-$name" ] || fail "Linux did not show $name"
+        sleep 2
+        xcrun simctl io "$DEVICE" screenshot "$SHOTS/$screen.png"
+        if cmp -s "$previous" "$SHOTS/$screen.png"; then fail "Duplicate Linux screenshot"; fi
+        previous="$SHOTS/$screen.png"
+    done
     kill "$MODEL_PID" 2>/dev/null || true
     xcrun simctl terminate "$DEVICE" "$BUNDLE" || true
     exit 0

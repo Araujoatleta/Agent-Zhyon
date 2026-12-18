@@ -21,6 +21,7 @@ nav [aria-pressed=true]{background:#39334f;color:white}
 section{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px}
 .scroll,.pane,#terminal{overflow:auto;overscroll-behavior:contain}
 .scroll{flex:none;scrollbar-width:none}
+.scroll button{flex:none}
 #terminal,.pane{flex:1;min-height:0}
 #terminal{background:#0c0c15;border:1px solid #2b293d;border-radius:19px;padding:14px}
 pre,#command,#text,#terminal,code{font:13px/1.55 ui-monospace,"SFMono-Regular",Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}

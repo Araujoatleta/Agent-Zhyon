@@ -168,9 +168,9 @@ const clean = s => s.replace(/\x1b\[[0-9;?]*[a-zA-Z]/g,"").replace(/[\x00-\x08\x
 function output(b) {
     const a=active;
     if(!a) {
-        if(!initialized) {
+        if(!booted) {
             bootText=(bootText+String.fromCharCode(b)).slice(-180);
-            if(bootText.endsWith("~% ")) {
+            if(!initialized && bootText.endsWith("~% ")) {
                 initialized=true;
                 setTimeout(()=>init().catch(e=>{status("Falha na inicialização");err(e)}),20);
             }
@@ -243,7 +243,11 @@ async function run(cmd) {
 }
 async function init() {
     clearTimeout(bootTimer);
-    vm.serial0_send("stty -echo; export PS1='' TERM=dumb; cd /mnt\n");
+    // Wait for a serial acknowledgement so the setup line cannot leak into the first command.
+    bootText="";
+    vm.serial0_send("stty -echo; export PS1='' TERM=dumb; cd /mnt; printf '\\036OK\\037'\n");
+    for(let i=0;i<200 && !bootText.includes("\x1eOK\x1f");i++) await new Promise(r=>setTimeout(r,50));
+    if(!bootText.includes("\x1eOK\x1f")) throw Error("O shell não respondeu. Reinicie pelo ⓘ.");
     for(const f of initial) await write(f.name, bytes(f.data||""),f.dir,f.mode);
     initial=[];
     booted=true;

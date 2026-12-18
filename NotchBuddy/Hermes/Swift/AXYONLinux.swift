@@ -279,13 +279,32 @@ final class AXYONLinux: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
             guard case .success(let output) = value, let text = output as? String else {
                 self?.problem = "Falha no teste do Linux."; return
             }
-            let file = FileManager.default.temporaryDirectory.appendingPathComponent("axyon-linux-ok")
-            try? Data(text.utf8).write(to: file)
+            let dir = FileManager.default.temporaryDirectory
+            try? Data(text.utf8).write(to: dir.appendingPathComponent("axyon-linux-ok"), options: .atomic)
             Task { @MainActor in
-                try? await Task.sleep(for: .seconds(8))
-                self?.call("return linux.report()")
-                try? await Task.sleep(for: .seconds(9))
-                self?.call("linux.page('files')")
+                guard let web = self?.web else { return }
+                let steps = [
+                    ("preview", "await linux.report(); return !document.getElementById('preview').hidden"),
+                    ("files", "return linux.page('files')"),
+                    ("editor", "document.querySelector('#list button').click(); return !document.getElementById('edit').hidden")
+                ]
+                for (name, script) in steps {
+                    let trigger = dir.appendingPathComponent("axyon-show-" + name)
+                    for _ in 0..<180 {
+                        if FileManager.default.fileExists(atPath: trigger.path) { break }
+                        try? await Task.sleep(for: .milliseconds(500))
+                    }
+                    guard FileManager.default.fileExists(atPath: trigger.path) else { return }
+                    do {
+                        let shown: Bool = await withCheckedContinuation { reply in
+                            web.callAsyncJavaScript(script, arguments: [:], in: nil, in: .page) { value in
+                                reply.resume(returning: (try? value.get() as? Bool) == true)
+                            }
+                        }
+                        guard shown else { return }
+                        try Data("ok".utf8).write(to: dir.appendingPathComponent("axyon-shown-" + name), options: .atomic)
+                    } catch { self?.problem = error.localizedDescription; return }
+                }
             }
         }
     }
