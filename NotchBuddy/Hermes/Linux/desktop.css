@@ -54,3 +54,34 @@ dialog::backdrop{background:#06050bcc}
 dialog .row{margin-top:16px;flex-wrap:wrap}
 @media(max-width:365px){main{padding:7px 8px;gap:7px}button{padding:8px}nav button{font-size:12px}}
 @media(max-height:450px){header{display:none}main{gap:6px;padding-block:4px}#shortcuts{display:none}nav button{min-height:29px}}
+nav button{width:20%}
+#taskPane{padding:2px 1px 16px}
+#clippings{max-height:55%;overflow:auto;padding:10px;background:var(--card);border-radius:12px}
+#papers label{display:flex;align-items:center;gap:10px;font-size:13px;overflow-wrap:anywhere;padding:10px 0}
+#papers input{width:20px;height:20px;flex:none;accent-color:var(--lilac)}
+#startCard,#job,#chart{background:linear-gradient(130deg,#221e35,#12121c);border:1px solid #39334f;border-radius:20px;padding:15px}
+#startCard strong{font-size:18px}
+#agentModel{max-width:48%;text-align:right;overflow-wrap:anywhere;color:var(--mint)}
+#goal,#script{display:block;background:#0d0c16;margin:13px 0;line-height:1.45;padding:12px}
+#script{font:16px/1.4 ui-monospace,monospace;min-height:158px}
+#recipes h2{margin:19px 0 9px;font-size:15px}
+#recipes button{width:100%;display:block;text-align:left;margin-bottom:8px;padding:15px 18px;background:#151520}
+#recipes button:after{content:'›';float:right;font-size:23px;color:var(--lilac);margin-top:-36px}
+#recipes strong{font-size:15px}
+#recipes small{display:block;margin-top:4px;font-weight:400}
+#recovery{border-top:1px solid var(--line);margin:16px 0 6px;padding-top:12px}
+#progress,.ok{color:var(--mint)}
+.bad{color:#ffaeae}
+#objective{font-size:18px;margin:14px 0;overflow-wrap:anywhere}
+#summary,#proposal{font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 0}
+#steps details{border-top:1px solid #36334e;padding:10px 0}
+#steps summary{font:600 13px system-ui}
+#steps pre{max-height:145px;overflow:auto;background:var(--bg);padding:10px;border-radius:10px}
+.artifact{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;text-align:left;background:#302748;color:#e8dcff;margin:5px 0}
+#chart{max-height:36%;overflow:auto;flex:none;padding:12px}
+.barLine{display:grid;grid-template-columns:30% 1fr auto;align-items:center;gap:10px;font-size:13px;margin-top:9px}
+.barLine span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.rail,.bar{height:9px;border-radius:8px;background:#38364e}
+.bar{background:linear-gradient(90deg,#8575fe,#b9afff)}
+.bar.negative{background:#fb889d}
+@media(max-width:390px){nav button{font-size:11px}#job,#startCard{padding:12px}}

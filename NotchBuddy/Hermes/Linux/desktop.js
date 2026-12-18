@@ -27,6 +27,7 @@ function page(name) {
         b.setAttribute("aria-pressed",String(b.dataset.page===(name==="edit"?"files":name)));
     prevPage=name;
     if(name==="preview") preview();
+    if(name==="tasks") drawTask();
     return true;
 }
 const valid = path => typeof path==="string" && enc.encode(path).length<=240 &&
@@ -103,6 +104,7 @@ function renderFiles() {
         $("pick").add(new Option(f.name,f.name));
     }
     if(files.some(f=>f.name===old)) $("pick").value=old;
+    renderSources();
     if(!files.length) $("list").textContent="Pasta vazia. Crie um arquivo ou importe um documento.";
     if(prevPage==="preview") preview();
 }
@@ -119,6 +121,7 @@ function openFile(f) {
     if(!f) $("filename").focus();
 }
 function preview() {
+    $("chart").hidden=true;
     const f=files.find(x=>x.name===$("pick").value);
     $("open").disabled=!f;
     const text=f?dec.decode(bytes(f.data)):"Crie um arquivo ou toque em Gerar relatório no Terminal.";
@@ -135,10 +138,11 @@ function preview() {
         }
         html=template.innerHTML;
     } else if(f && /\.csv$/i.test(f.name)) {
-        const rows=text.trim().split(/\r?\n/).slice(0,250);
+        const rows=csvRows(text);
+        drawChart(rows);
         html="<table>"+rows.map((row,i)=>{
             const t=i?"td":"th";
-            return "<tr>"+row.split(row.includes(";")?";":",").slice(0,20).map(c=>"<"+t+">"+escape(c)+"</"+t+">").join("")+"</tr>";
+            return "<tr>"+row.map(c=>"<"+t+">"+escape(c)+"</"+t+">").join("")+"</tr>";
         }).join("")+"</table>";
     }
     $("frame").srcdoc='<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\';style-src \'unsafe-inline\'"><style>body{padding:12px;font:15px/1.55 system-ui;color:#211d39;overflow-wrap:anywhere}h1{font-size:24px;color:#5532a2}h2{font-size:17px}pre{white-space:pre-wrap}th,td{text-align:left;padding:9px;border-bottom:1px solid #e4e0f2}th{background:#eeeafe}table{border-collapse:collapse;width:100%}</style>'+html;
@@ -159,6 +163,7 @@ function controls() {
     $("halt").hidden=!active;
     $("command").disabled=!!active;
     for(const b of document.querySelectorAll("#shortcuts button, #files .row button")) b.disabled=!!active || !booted;
+    drawTask();
 }
 function ready() {
     status("Em execução · x86 · 96 MiB",true);
@@ -296,7 +301,7 @@ for(const b of document.querySelectorAll("nav button")) b.onclick=()=>page(b.dat
 for(const b of document.querySelectorAll("[data-command]")) b.onclick=()=>{fill(b.dataset.command);void submit()};
 $("report").onclick=async()=>{
     const name="sistema-"+Date.now()+".html";
-    const res=await run("{ echo '<h1>Linux no iPhone</h1><h2>Kernel</h2>'; uname -srm; echo '<h2>Memória</h2><pre>'; free -m; echo '</pre><h2>Espaço de trabalho</h2>'; pwd; } > "+name);
+    const res=await run("{ echo '<h1>Linux no iPhone</h1><h2>Kernel</h2>'; uname -srm; echo '<h2>Memória</h2>'; free -m | awk '/^Mem:/ {print $2, \"MiB totais ·\", $3, \"MiB usados ·\", $4, \"MiB livres\"}'; echo '<h2>Espaço de trabalho</h2>'; pwd; } > "+name);
     if(res.code===0 && !res.warning) { $("pick").value=name; page("preview"); }
     if(res.error) fail(res.error);
 };
@@ -345,16 +350,18 @@ $("analyze").onclick=async()=>{
     const text=$("text").value, name=$("filename").value;
     await $("save").onclick();
     if(prevPage!=="files")return;
-    context=text.slice(0,3800);
+    sources=[];context=text.slice(0,3800);
     $("context").textContent="Trecho de "+name+" · toque para remover ×";
     $("question").value="Resuma este documento em português.";
     page("brain");
 };
-$("context").onclick=()=>{context="";$("context").textContent=""};
+$("context").onclick=()=>{sources=[];context="";$("context").textContent=""};
 function ask(mode) {
+    if(ticket) return fail("Aguarde a tarefa local.");
     if(pendingAI || !$("question").value.trim() || !bridge) return;
-    pendingAI=true;
-    $("review").hidden=true; $("cancel").hidden=false;
+    pendingAI=true;drawTask();
+    usedSources=sources.slice();
+    $("review").hidden=true; $("saveAnswer").hidden=true; $("cancel").hidden=false;
     $("answer").textContent="Pensando neste iPhone…";
     send("ask",{mode,question:$("question").value,context});
 }
@@ -362,18 +369,23 @@ $("ask").onclick=()=>ask("answer");
 $("suggest").onclick=()=>ask("command");
 $("cancel").onclick=()=>send("cancel");
 $("review").onclick=()=>{if(page("shell")) fill(suggestion)};
-function reply(text,isCommand) {
-    pendingAI=false; $("cancel").hidden=true;
+function reply(text,isCommand,token="",failed=false) {
+    if(token) return stepReply(token,text,failed);
+    pendingAI=false; $("cancel").hidden=true;drawTask();
+    $("saveAnswer").hidden=failed || !text;
     $("answer").textContent=text;
     suggestion=text.replace(/^ *\x60\x60\x60[^\n]*\n?/,"").replace(/\x60\x60\x60\s*$/,"").trim();
     $("review").hidden=!isCommand || !suggestion;
 }
 function model(name) {
+    agentName=name;
+    drawTask();
     $("model").textContent=name || "Selecione um modelo";
     $("ask").disabled=$("suggest").disabled=!name;
     $("advice").textContent=name?"Só neste aparelho. Sugestões ficam no editor até você executar.":"No AXYON, abra Cérebro local e selecione um modelo instalado.";
 }
-window.linux={launch,run,receive,reply,model,stop,page,report:()=>$("report").onclick(),
+/* task module */
+window.linux={launch,run,receive,reply,model,stop,page,history:loadHistory,protectedRun,report:()=>$("report").onclick(),
     suspend:async()=>{if(vm && !active && booted){frozen=true;await vm.stop()}},
     resume:()=>{if(frozen){frozen=false;vm.run()}}};
 window.addEventListener("unhandledrejection",e=>err(e.reason));
@@ -381,7 +393,7 @@ window.addEventListener("error",e=>fail(e.message));
 controls(); model("");
 if(bridge) send("loaded");
 else {
-    try{launch(localStorage.getItem(key))}
+    try{loadHistory(localStorage.getItem(key+".job"),Number(localStorage.getItem(key+".time")));launch(localStorage.getItem(key))}
     catch(e){err(e)}
 }
 })();

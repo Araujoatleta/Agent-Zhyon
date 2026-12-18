@@ -15,12 +15,46 @@
   <button id="info" aria-label="Sobre o Linux">ⓘ</button>
 </header>
 <nav aria-label="Área de trabalho">
+  <button data-page="tasks">Tarefas</button>
   <button data-page="shell" aria-pressed="true">Terminal</button>
   <button data-page="files">Arquivos</button>
   <button data-page="preview">Prévia</button>
   <button data-page="brain">IA local</button>
 </nav>
 <div id="notice" role="alert" hidden></div>
+<section id="tasks" hidden>
+  <div class="pane" id="taskPane">
+    <div id="startCard">
+      <div class="row"><strong>Nova tarefa</strong><span class="space"></span><small id="agentModel"></small></div>
+      <textarea id="goal" rows="3" maxlength="1100" aria-label="Objetivo" placeholder="Ex. Some as despesas de gastos.csv por categoria e salve em resumo.csv"></textarea>
+      <div class="row"><button class="primary" id="plan">Planejar com IA</button><small>Até 5 etapas<br>Revisão a cada passo</small></div>
+    </div>
+    <div id="recipes">
+      <h2>Executar sem modelo</h2>
+      <button id="sales"><strong>Planilha de exemplo</strong><small>CSV → totais em Lua → gráfico</small></button>
+      <button id="audit"><strong>Inventário do projeto</strong><small>Liste os arquivos e o espaço usado</small></button>
+    </div>
+    <div id="job" hidden>
+      <div class="row"><span id="progress"></span><span class="space"></span><button id="resetTask">Nova</button></div>
+      <h2 id="objective"></h2>
+      <div id="steps"></div>
+      <div id="summary"></div>
+      <div id="proposal" hidden>
+        <label for="script">Revise o script antes de executar</label>
+        <textarea id="script" rows="5" maxlength="4096" autocapitalize="off" spellcheck="false" autocorrect="off"></textarea>
+        <small>Um script pode alterar ou apagar arquivos em /mnt.</small>
+      </div>
+      <div class="row scroll">
+        <button id="approve" class="primary">Executar etapa</button>
+        <button id="retryPlan">Replanejar</button>
+        <button id="saveLog">Salvar registro</button>
+        <button id="stopTask">Parar</button>
+      </div>
+    </div>
+    <div class="row" id="recovery"><small id="copyStatus">Sem cópia de recuperação</small><span class="space"></span><button id="restore" disabled>Restaurar</button></div>
+    <small>Uma nova tarefa ou comando do Hermes substitui a cópia anterior ao executar a primeira etapa.</small>
+  </div>
+</section>
 <section id="shell">
   <div id="terminal" role="log" aria-label="Saída do Linux"></div>
   <div id="shortcuts" class="row scroll">
@@ -39,6 +73,12 @@
 </section>
 <section id="files" hidden>
   <div class="row"><strong>/mnt</strong><span id="size"></span><span class="space"></span><button id="upload">Importar</button><button id="new" class="primary">Novo</button></div>
+  <button id="sources" hidden>Preparar pesquisa com páginas salvas</button>
+  <div id="clippings" hidden>
+    <small>Escolha até 4 fontes. A IA local recebe trechos do início de cada página.</small>
+    <div id="papers"></div>
+    <button id="compare" class="primary">Levar para IA local</button>
+  </div>
   <input type="file" id="file" hidden>
   <div id="list" class="pane"></div>
   <small>Os arquivos de /mnt ficam neste dispositivo. O restante do Linux é temporário.</small>
@@ -50,6 +90,7 @@
 </section>
 <section id="preview" hidden>
   <div class="row"><select id="pick" aria-label="Escolha o arquivo"></select><button id="open">Editar</button></div>
+  <div id="chart" hidden></div>
   <iframe sandbox="" id="frame" class="pane" title="Prévia sem scripts" referrerpolicy="no-referrer"></iframe>
   <small>Prévia offline · HTML, CSV e texto. Scripts desativados.</small>
 </section>
@@ -60,6 +101,7 @@
     <div id="context"></div>
     <pre id="answer"></pre>
     <button id="review" hidden>Revisar no terminal →</button>
+    <button id="saveAnswer" hidden>Salvar em /mnt</button>
   </div>
   <textarea id="question" rows="3" maxlength="1600" placeholder="Ex. Como somar os valores do CSV com awk?" aria-label="Pergunta à IA local"></textarea>
   <div class="row"><button id="ask" class="primary">Perguntar</button><button id="suggest">Sugerir comando</button><button id="cancel" hidden>Parar</button></div>

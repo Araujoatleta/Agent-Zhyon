@@ -36,6 +36,8 @@ final class AXYONLinux: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
     private var document: URL? {
         Bundle.main.url(forResource: "desktop", withExtension: "html", subdirectory: "LinuxDesktop")
     }
+    private var backup: URL { disk.deletingLastPathComponent().appendingPathComponent("before-task.json") }
+    private var journal: URL { disk.deletingLastPathComponent().appendingPathComponent("last-task.json") }
 
     func open() {
         if web != nil { resume(); return }
@@ -118,8 +120,22 @@ final class AXYONLinux: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
                 let json = FileManager.default.fileExists(atPath: disk.path) ? try String(contentsOf: disk, encoding: .utf8) : "[]"
                 try validate(json)
                 diskLoaded = true
+                let stamp = (try? backup.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate)?.timeIntervalSince1970 ?? 0
+                let job = (try? String(contentsOf: journal, encoding: .utf8)) ?? ""
+                call("linux.history(job, stamp)", ["job": job, "stamp": stamp * 1000])
                 call("linux.launch(snapshot)", ["snapshot": json])
                 updateModel()
+            case "journal":
+                guard diskLoaded, value.utf8.count <= 512_000 else { throw CocoaError(.fileWriteOutOfSpace) }
+                try Data(value.utf8).write(to: journal, options: [.atomic, .completeFileProtection])
+            case "checkpoint", "restore":
+                guard ready, diskLoaded, kind != "restore" || pending == nil else { throw CocoaError(.fileReadNoPermission) }
+                let source = kind == "checkpoint" ? disk : backup
+                let target = kind == "checkpoint" ? backup : disk
+                let json = try String(contentsOf: source, encoding: .utf8)
+                try validate(json)
+                try Data(json.utf8).write(to: target, options: [.atomic, .completeFileProtection])
+                if kind == "restore" { diskLoaded = false; ready = false }
             case "save":
                 guard diskLoaded else { throw CocoaError(.fileReadCorruptFile) }
                 try validate(value)
@@ -185,17 +201,25 @@ final class AXYONLinux: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
     }
 
     private func draft(_ fields: [String: String]) {
-        guard modelTask == nil else { return }
+        guard modelTask == nil else {
+            call("linux.reply('Aguarde o modelo local.', false, token, true)", ["token": fields["token"] ?? ""])
+            return
+        }
         let command = fields["mode"] == "command"
+        let step = fields["mode"] == "step"
+        let token = fields["token"] ?? ""
+        let source = web
         modelTask = Task {
             defer { modelTask = nil }
             do {
                 let text = try await AXYONLocalBrain.shared.linuxDraft(question: fields["question"] ?? "",
-                                                                     excerpt: fields["context"] ?? "", command: command)
+                                                                     excerpt: fields["context"] ?? "", command: command, step: step)
                 try Task.checkCancellation()
-                call("linux.reply(text, command)", ["text": text, "command": command])
+                guard web === source else { return }
+                call("linux.reply(text, command, token, false)", ["text": text, "command": command, "token": token])
             } catch {
-                call("linux.reply(text, false)", ["text": Task.isCancelled ? "Interrompido." : error.localizedDescription])
+                guard web === source else { return }
+                call("linux.reply(text, false, token, true)", ["text": Task.isCancelled ? "Interrompido." : error.localizedDescription, "token": token])
             }
         }
     }
@@ -227,7 +251,7 @@ final class AXYONLinux: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
         guard let web, ready, !running, result == nil, pending?.id == request.id,
               HermesEngine.shared.answering == request.turn, UIApplication.shared.applicationState == .active else { return }
         running = true
-        web.callAsyncJavaScript("linux.resume(); return await linux.run(script)", arguments: ["script": request.command],
+        web.callAsyncJavaScript("linux.resume(); return await linux.protectedRun(script)", arguments: ["script": request.command],
                                 in: nil, in: .page) { [weak self] reply in
             guard let self, self.pending?.id == request.id else { return }
             self.running = false
@@ -286,7 +310,23 @@ final class AXYONLinux: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
                 let steps = [
                     ("preview", "await linux.report(); return !document.getElementById('preview').hidden"),
                     ("files", "return linux.page('files')"),
-                    ("editor", "document.querySelector('#list button').click(); return !document.getElementById('edit').hidden")
+                    ("editor", "document.querySelector('#list button').click(); return !document.getElementById('edit').hidden"),
+                    ("tasks", "return linux.page('tasks')"),
+                    ("result", """
+                    const el = id => document.getElementById(id);
+                    el('sales').click();
+                    await el('approve').onclick();
+                    if (!el('script').value.includes('io.lines')) return false;
+                    await el('approve').onclick();
+                    el('taskPane').scrollTop = 0;
+                    return el('steps').innerText.includes("107") && !el('restore').disabled;
+                    """),
+                    ("chart", """
+                    const item = [...document.querySelectorAll('.artifact')].find(b => b.textContent.endsWith('/totais.csv'));
+                    if (!item) return false;
+                    item.click();
+                    return [...document.querySelectorAll('.barLine strong')].map(n => n.textContent).join() === '107,54,35';
+                    """)
                 ]
                 for (name, script) in steps {
                     let trigger = dir.appendingPathComponent("axyon-show-" + name)
