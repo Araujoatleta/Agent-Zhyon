@@ -51,9 +51,11 @@ def build():
     html = (HERE / 'desktop.html').read_text(encoding='utf-8')
     for key, data in images.items():
         html = html.replace('@@' + key + '@@', base64.b64encode(data).decode('ascii'))
-    for key, data in [('engine', engine), ('css', (HERE / 'desktop.css').read_text(encoding='utf-8')),
+    for key, data in [('engine', engine), ('css', '\n'.join((HERE / f).read_text(encoding='utf-8')
+                                                           for f in ('desktop.css', 'genesis.css'))),
                       ('desktop', (HERE / 'desktop.js').read_text(encoding='utf-8').replace(
-                          '/* task module */', (HERE / 'tasks.js').read_text(encoding='utf-8'))),
+                          '/* task module */', (HERE / 'tasks.js').read_text(encoding='utf-8')).replace(
+                          '/* genesis module */', (HERE / 'genesis.js').read_text(encoding='utf-8'))),
                       ('license', license_text)]:
         html = html.replace('@@' + key + '@@', data.replace('</script', r'<\/script'))
     (OUTPUT / 'desktop.html').write_text(html, encoding='utf-8')

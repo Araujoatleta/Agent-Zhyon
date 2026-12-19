@@ -39,8 +39,15 @@ final class AXYONLinux: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
     private var backup: URL { disk.deletingLastPathComponent().appendingPathComponent("before-task.json") }
     private var journal: URL { disk.deletingLastPathComponent().appendingPathComponent("last-task.json") }
 
-    func open() {
-        if web != nil { resume(); return }
+    private var openGenesis = false
+    func open(genesis: Bool = false) {
+        openGenesis = genesis
+        if web != nil {
+            resume()
+            if genesis { call("linux.enter()") }
+            else if pending == nil { call("linux.leave()") }
+            return
+        }
         guard let document else { problem = "Linux não está incluído nesta versão."; return }
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
@@ -125,6 +132,16 @@ final class AXYONLinux: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
                 call("linux.history(job, stamp)", ["job": job, "stamp": stamp * 1000])
                 call("linux.launch(snapshot)", ["snapshot": json])
                 updateModel()
+                if openGenesis { call("linux.enter()") }
+            case "genesis":
+                guard pending == nil, diskLoaded else { throw CocoaError(.fileReadNoPermission) }
+                Task { @MainActor in
+                    do {
+                        let reply = try await GenesisBridge.shared.handle(fields)
+                        replyHandler(reply, nil)
+                    } catch { replyHandler(nil, error.localizedDescription) }
+                }
+                return
             case "journal":
                 guard diskLoaded, value.utf8.count <= 512_000 else { throw CocoaError(.fileWriteOutOfSpace) }
                 try Data(value.utf8).write(to: journal, options: [.atomic, .completeFileProtection])
@@ -150,8 +167,8 @@ final class AXYONLinux: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
             case "export":
                 guard pending == nil, let name = fields["name"], name == (name as NSString).lastPathComponent,
                       !name.isEmpty, !name.hasPrefix("."), !name.contains("/"), !name.contains("\\"),
-                      let encoded = fields["data"], encoded.utf8.count < 1_400_000,
-                      let bytes = Data(base64Encoded: encoded), bytes.count <= 1_048_576 else {
+                      let encoded = fields["data"], encoded.utf8.count < 5_600_000,
+                      let bytes = Data(base64Encoded: encoded), bytes.count <= 4_194_304 else {
                     throw CocoaError(.fileWriteInvalidFileName)
                 }
                 let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
@@ -174,9 +191,9 @@ final class AXYONLinux: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
     }
 
     private func validate(_ json: String) throws {
-        guard json.utf8.count < 4_500_000,
+        guard json.utf8.count < 17_500_000,
               let entries = try JSONSerialization.jsonObject(with: Data(json.utf8)) as? [[String: Any]],
-              entries.count <= 128 else { throw CocoaError(.fileReadCorruptFile) }
+              entries.count <= 512 else { throw CocoaError(.fileReadCorruptFile) }
         for entry in entries {
             guard let path = entry["name"] as? String, !path.hasPrefix("/"),
                   !path.split(separator: "/").contains(".."),
@@ -185,7 +202,7 @@ final class AXYONLinux: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
     }
 
     func bring(_ name: String, data: Data) {
-        guard ready, data.count <= 1_048_576 else { problem = "Aguarde o Linux e use um arquivo de até 1 MiB."; return }
+        guard ready, data.count <= 4_194_304 else { problem = "Aguarde o Linux e use um arquivo de até 4 MiB."; return }
         call("return linux.receive(name, contents)", ["name": name, "contents": data.base64EncodedString()])
     }
 
@@ -195,7 +212,7 @@ final class AXYONLinux: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
         do {
             let handle = try FileHandle(forReadingFrom: url)
             defer { try? handle.close() }
-            let data = try handle.read(upToCount: 1_048_577) ?? Data()
+            let data = try handle.read(upToCount: 4_194_305) ?? Data()
             bring(url.lastPathComponent, data: data)
         } catch { problem = error.localizedDescription }
     }
@@ -326,6 +343,43 @@ final class AXYONLinux: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
                     if (!item) return false;
                     item.click();
                     return [...document.querySelectorAll('.barLine strong')].map(n => n.textContent).join() === '107,54,35';
+                    """),
+                    ("genesis", """
+                    linux.enter();
+                    for(let i=0;i<120 && !document.getElementById('gCreate');i++) await new Promise(r=>setTimeout(r,100));
+                    return !!document.getElementById('gCreate');
+                    """),
+                    ("builder", """
+                    await document.getElementById('gCreate').onclick();
+                    document.getElementById('gGoal').value='Organizar visitas e orçamentos de climatização';
+                    return document.querySelectorAll('#gBody option').length===30;
+                    """),
+                    ("field", """
+                    const el=id=>document.getElementById(id);
+                    await el('gBuild').onclick();
+                    await el('gNew').onclick();
+                    el('gValue0').value='Ateliê Aurora';
+                    el('gValue1').value='Split 12.000 BTU';
+                    el('gNotes').value='Nota interna de teste';
+                    el('gCost').value='170,50';
+                    document.querySelector('.gDesc').value='Higienização';
+                    document.querySelector('.gQty').value='2';
+                    document.querySelector('.gPrice').value='250,50';
+                    await el('gSubmit').onclick();
+                    await el('gAdvance').onclick();
+                    const saved=JSON.parse(await window.webkit.messageHandlers.linux.postMessage({kind:'genesis',value:{op:'load'}}));
+                    return saved.data.apps[0].rows[0].stage===1 && el('gBody').innerText.includes('330,50');
+                    """),
+                    ("proposal", """
+                    await document.getElementById('gProposal').onclick();
+                    const text=document.getElementById('gDocument').value;
+                    const pdf=await window.webkit.messageHandlers.linux.postMessage({kind:'genesis',value:{op:'pdf',title:'Proposta',text}});
+                    return text.includes('501,00') && !text.includes('170,50') && !text.includes('Nota interna') && pdf.startsWith('JVBER');
+                    """),
+                    ("forecast", """
+                    await document.querySelector('#gBody .gBack').onclick();
+                    await document.getElementById('gScenario').onclick();
+                    return document.querySelector('.gChart').innerText.includes('31.728,00');
                     """)
                 ]
                 for (name, script) in steps {

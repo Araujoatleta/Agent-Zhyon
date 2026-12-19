@@ -12,7 +12,7 @@
 <header>
   <div id="mark" aria-hidden="true">›_</div>
   <div><strong id="headline">Linux</strong><div id="status" role="status">Carregando o computador…</div></div>
-  <button id="info" aria-label="Sobre o Linux">ⓘ</button>
+  <button id="hub">Genesis</button><button id="info" aria-label="Sobre o Linux">ⓘ</button>
 </header>
 <nav aria-label="Área de trabalho">
   <button data-page="tasks">Tarefas</button>
@@ -22,6 +22,10 @@
   <button data-page="brain">IA local</button>
 </nav>
 <div id="notice" role="alert" hidden></div>
+<section id="genesis" hidden>
+  <div class="row gbar"><button id="gHome">✦ Genesis</button><span class="space"></span><button id="gLinux">›_ Linux</button></div>
+  <div class="pane" id="gBody"></div>
+</section>
 <section id="tasks" hidden>
   <div class="pane" id="taskPane">
     <div id="startCard">
@@ -48,6 +52,7 @@
         <button id="approve" class="primary">Executar etapa</button>
         <button id="retryPlan">Replanejar</button>
         <button id="saveLog">Salvar registro</button>
+        <button id="teach" hidden>Guardar processo</button>
         <button id="stopTask">Parar</button>
       </div>
     </div>
@@ -109,7 +114,7 @@
 <dialog id="about">
   <h2>Linux no AXYON</h2>
   <p>Buildroot Linux · x86 · 96 MiB. Máquina emulada e isolada. Não acessa a rede, as senhas ou o sistema do iPhone.</p>
-  <p>Cada execução inicia um shell em /mnt. Use uma linha ou cole um script. A pasta aceita até 128 arquivos e diretórios, 1 MiB por arquivo, 3 MiB no total. Links e arquivos especiais não são salvos.</p>
+  <p>Cada execução inicia um shell em /mnt. No app, até 512 itens, 4 MiB por arquivo e 12 MiB no total. Na versão de navegador, 128 itens, 1 MiB por arquivo e 3 MiB no total. Links e arquivos especiais não são salvos.</p>
   <p>Para restaurar a última cópia salva de /mnt, reinicie a máquina. Dados fora de /mnt serão perdidos.</p>
   <details><summary>Créditos e licença</summary><p>Linux 6.8.12 e BusyBox · Buildroot de copy.sh · SeaBIOS · VGA BIOS · v86 0.5.494</p><pre>@@license@@</pre></details>
   <div class="row"><button id="restart">Reiniciar Linux</button><button id="close" class="primary">Fechar</button></div>

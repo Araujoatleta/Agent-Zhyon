@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 
 struct AXYONLinuxView: View {
     var request: AXYONLinux.Request? = nil
+    var genesis = false
     private let machine = AXYONLinux.shared
     @Environment(\.axyonBarRoom) private var barRoom
     @Environment(\.scenePhase) private var phase
@@ -15,7 +16,7 @@ struct AXYONLinuxView: View {
             if let web = vm.web {
                 LinuxViewport(web: web).allowsHitTesting(request == nil)
             } else {
-                Button("Abrir Linux") { vm.open() }.frame(maxHeight: .infinity)
+                Button("Abrir computador") { vm.open(genesis: genesis) }.frame(maxHeight: .infinity)
             }
             if let request {
                 VStack(alignment: .leading, spacing: 12) {
@@ -51,12 +52,16 @@ struct AXYONLinuxView: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         NavigationLink("Cérebro local") { AXYONLocalBrainView() }
+                        NavigationLink("Leitura pela câmera") { AXYONEyesView() }
+                        NavigationLink("Gravações e transcrições") { AXYONEarsView() }
+                        NavigationLink("Ambientes 3D") { AXYONRoomsView() }
+                        NavigationLink("Memória") { AXYONMemoryView() }
                         Button("Desligar Linux", role: .destructive) { vm.shutDown() }
                     } label: { Image(systemName: "ellipsis.circle") }
                 }
             }
         }
-        .onAppear { vm.open() }
+        .onAppear { vm.open(genesis: genesis) }
         .onDisappear {
             if let request { vm.finish(request.id, share: false) }
             vm.suspend()

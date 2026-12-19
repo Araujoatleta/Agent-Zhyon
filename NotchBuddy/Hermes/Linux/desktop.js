@@ -4,7 +4,7 @@ const $ = id => document.getElementById(id);
 const bridge = window.webkit?.messageHandlers?.linux;
 const send = (kind, value = "") => bridge?.postMessage({kind,value});
 const enc = new TextEncoder(), dec = new TextDecoder();
-const maxFile = 1048576, maxTotal = 3 * maxFile;
+const maxFile = bridge ? 4194304 : 1048576, maxTotal = 3 * maxFile, maxItems=bridge?512:128;
 const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 function base64(buffer) {
     let s = "";
@@ -20,12 +20,15 @@ let vm, active = null, booted=false, initialized=false, frozen=false, bootTimer;
 let files = [], dirty=false, editing="", context="", pendingAI=false, prevPage="shell";
 let bootText="", initial=[], original="", suggestion="", abortTimer;
 function page(name) {
+    if(prevPage==="genesis" && name!=="genesis" && !genesis.leave())return false;
     if(dirty && name!=="edit" && !confirm("Descartar as alterações do editor?")) return false;
     dirty = false;
     for(const s of document.querySelectorAll("main>section")) s.hidden=s.id!==name;
     for(const b of document.querySelectorAll("nav button"))
         b.setAttribute("aria-pressed",String(b.dataset.page===(name==="edit"?"files":name)));
     prevPage=name;
+    document.querySelector("main").classList.toggle("inGenesis",name==="genesis");
+    if(name==="genesis")genesis.open();
     if(name==="preview") preview();
     if(name==="tasks") drawTask();
     return true;
@@ -48,7 +51,7 @@ function inventory() {
             if(type!==0x8000 && type!==0x4000) continue;
             const dir=type===0x4000;
             size+=dir?0:inode.size;
-            if(result.length>=128 || size>maxTotal || (!dir && inode.size>maxFile))
+            if(result.length>=maxItems || size>maxTotal || (!dir && inode.size>maxFile))
                 throw Error("Limite de /mnt atingido. Reduza os arquivos antes de fechar. A cópia anterior foi preservada.");
             result.push({name,dir,size:dir?0:inode.size,mode:inode.mode & 511});
             if(dir) visit(name+"/");
@@ -58,7 +61,7 @@ function inventory() {
     return result;
 }
 async function write(path, data, dir=false, mode) {
-    if(!valid(path) || data.length>maxFile) throw Error("Use um caminho relativo válido e no máximo 1 MiB.");
+    if(!valid(path) || data.length>maxFile) throw Error("Use um caminho relativo válido e no máximo "+fmt(maxFile)+".");
     const fs=disk(), parts=path.split("/");
     let parent=0;
     for(let i=0;i<parts.length;i++) {
@@ -88,7 +91,7 @@ async function persist() {
 async function put(name, data) {
     if(active || !booted) throw Error("Aguarde o Linux ficar disponível.");
     const others=inventory().filter(f=>f.name!==name);
-    if(others.length>=128 || others.reduce((s,f)=>s+f.size,0)+data.length>maxTotal)
+    if(others.length>=maxItems || others.reduce((s,f)=>s+f.size,0)+data.length>maxTotal)
         throw Error("Espaço de /mnt insuficiente.");
     await write(name,data);
     await persist();
@@ -311,7 +314,7 @@ $("restart").onclick=()=>{if(confirm("Reiniciar e recuperar a última cópia sal
 $("new").onclick=()=>openFile();
 $("upload").onclick=()=>bridge?send("import"):$("file").click();
 async function receive(name,data) {
-    if(!valid(name) || data.length>1400000) throw Error("Nome inválido ou arquivo acima de 1 MiB.");
+    if(!valid(name) || data.length>4*Math.ceil(maxFile/3)) throw Error("Nome inválido ou arquivo acima de "+fmt(maxFile)+".");
     if(dirty) throw Error("Salve o editor antes de importar.");
     if(files.some(f=>f.name===name) && !confirm("Substituir "+name+"?")) return;
     await put(name,bytes(data)); page("files"); fail("");
@@ -385,7 +388,9 @@ function model(name) {
     $("advice").textContent=name?"Só neste aparelho. Sugestões ficam no editor até você executar.":"No AXYON, abra Cérebro local e selecione um modelo instalado.";
 }
 /* task module */
+/* genesis module */
 window.linux={launch,run,receive,reply,model,stop,page,history:loadHistory,protectedRun,report:()=>$("report").onclick(),
+    enter:()=>page("genesis"), leave:()=>prevPage==="genesis"?page("shell"):true,
     suspend:async()=>{if(vm && !active && booted){frozen=true;await vm.stop()}},
     resume:()=>{if(frozen){frozen=false;vm.run()}}};
 window.addEventListener("unhandledrejection",e=>err(e.reason));

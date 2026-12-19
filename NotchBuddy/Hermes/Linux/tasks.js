@@ -76,6 +76,7 @@ function drawTask() {
     $("stopTask").hidden=!ticket && !taskRunning;
     $("retryPlan").hidden=!!job.recipe || busy || !agentName || job.steps.length>=job.limit || state==="done";
     $("saveLog").hidden=busy || !job.steps.length && state!=="done";
+    $("teach").hidden=busy || !job.steps.length || job.steps.some(s=>s.code!==0);
     $("steps").replaceChildren();
     for(const [i,s] of job.steps.entries()) {
         const card=node("details","");
@@ -103,6 +104,10 @@ function review(script,note) {
 }
 function recipeStep() {
     const dir=job.folder;
+    if(job.recipe==="recorded") {
+        review(job.commands[job.steps.length],"Processo salvo · confira nomes, dados e destinos antes de executar.");
+        return;
+    }
     if(job.recipe==="audit") {
         review("set -e\nmkdir "+dir+"\ndu -ak . | grep -v '/[.]axyon-' | sort -rn > "+dir+"/inventario.txt\nhead -20 "+dir+"/inventario.txt","Tamanho em KiB. O inventário ficará em "+dir+".");
     } else if(!job.steps.length) {

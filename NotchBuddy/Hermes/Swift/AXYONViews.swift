@@ -260,7 +260,13 @@ struct HermesChatView: View {
             .scrollDismissesKeyboard(.interactively)
             // The field (below) makes the room for the bar already.
             .contentMargins(.bottom, 0, for: .scrollContent)
-            .onAppear { proxy.scrollTo(Self.end, anchor: .bottom) }
+            .onAppear {
+                proxy.scrollTo(Self.end, anchor: .bottom)
+                if let draft = GenesisBridge.shared.draft {
+                    text += (text.isEmpty ? "" : "\n\n") + draft
+                    GenesisBridge.shared.draft = nil
+                }
+            }
             .onChange(of: followKey) { proxy.scrollTo(Self.end, anchor: .bottom) }
             .onChange(of: engine.mailAsk?.id) { proxy.scrollTo(Self.end, anchor: .bottom) }
         }
@@ -295,6 +301,7 @@ struct HermesChatView: View {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
                     Button { brainOpen = true } label: { Label("Brain", systemImage: "brain.head.profile") }
+                    NavigationLink { AXYONLinuxView(genesis: true) } label: { Label("Genesis", systemImage: "sparkles.rectangle.stack") }
                     NavigationLink { AXYONLinuxView() } label: { Label("Linux", systemImage: "terminal") }
                     Toggle(isOn: $readAloud) {
                         Label("Read answers to spoken messages aloud", systemImage: "speaker.wave.2")

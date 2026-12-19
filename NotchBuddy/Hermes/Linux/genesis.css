@@ -1,0 +1,40 @@
+#hub{margin-left:auto;background:#2a2343;color:#d9cbff;min-height:36px;padding:5px 12px}
+#info{margin:0;min-width:32px;padding:4px}
+main.inGenesis{background:radial-gradient(ellipse at top right,#201e3c,transparent 58%),#090b12}
+.inGenesis>header,.inGenesis>nav{display:none}
+#genesis{min-height:0}
+#gHome,#gLinux,.gBack{background:transparent;border:0;color:#baafff;padding:3px;min-height:35px}
+#gHome{font-size:17px;color:#b5f8de;letter-spacing:.3px}
+#gLinux{font:600 14px ui-monospace,monospace}
+.gbar{border-bottom:1px solid #ffffff14;padding:1px 4px 8px}
+#gBody{padding:1px 3px 34px;overflow-wrap:anywhere;display:flex;flex-direction:column;align-items:stretch;gap:12px}
+#gBody>*{flex:none}
+#gBody h1{margin:2px 0 4px;font-size:clamp(23px,6.8vw,32px);letter-spacing:-.95px;font-weight:720;line-height:1.12}
+#gBody h2{margin:4px 0;font-size:19px;letter-spacing:-.4px}
+#gBody small{display:block;line-height:1.45;font-size:13px;color:#b8bad0;white-space:pre-line}
+#gBody button{min-height:44px;white-space:normal;font-size:14px;border-radius:14px}
+#gBody .gBack{min-height:28px;text-align:left}
+#gBody .primary{background:#b7f3dc;color:#0e2d25;border:none}
+.gGroup{display:flex;gap:7px;flex-wrap:wrap}
+.gGroup>*{flex:auto;min-width:0}
+.gGroup>.gField{flex:1;min-width:112px}
+.gGroup button{padding:7px}
+.gCard,.gTile{display:flex;flex-direction:column;gap:9px;border:1px solid #303444;border-radius:19px;background:linear-gradient(145deg,#1a1d2b,#10131f);padding:15px}
+.gTile{width:100%;gap:4px;text-align:left;position:relative;padding-right:28px;align-items:flex-start}
+.gTile:after{content:'›';position:absolute;right:13px;top:calc(50% - 18px);color:#a799e5;font-size:23px}
+.gTile strong{font-size:16px}
+.gTile small{font-weight:400}
+#gBody .gHero{background:radial-gradient(ellipse at 103% 5%,#364b66,transparent 65%),linear-gradient(145deg,#202945,#161529);border-color:#474e70;padding:19px}
+#gBody .gHero h2{font-size:24px;line-height:1.15;letter-spacing:-.6px}
+#gBody .gHero small:first-child{font:600 11px ui-monospace,monospace;color:#b5f8de;letter-spacing:.6px}
+#gBody p{margin:0 0 8px}
+.gField{font-weight:600;color:#c7c6d8;font-size:13px;display:block}
+.gField input,.gField textarea,.gField select{display:block;margin-top:5px;min-height:45px;background:#101321;line-height:1.4;font-size:16px;font-weight:400}
+.gField textarea{min-height:88px}
+#gDocument{height:37vh}
+#gBody pre{max-height:260px;overflow:auto;white-space:pre-wrap;line-height:1.55;color:#dedfee}
+.gGain,.gLoss,.gLit,.gDim{height:6px;border-radius:6px;background:var(--mint)}
+.gDim{background:#535275}.gLoss{background:#ff9dba}
+.gChart>*,#gBody div>.gTile,#gBody .gCard+.gCard{margin:0 0 9px}
+.gHero .gGroup{margin:5px 0 8px}
+@media(max-width:365px){#mark{display:none}#gBody button{font-size:13px}}
