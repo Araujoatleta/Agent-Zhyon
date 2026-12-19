@@ -258,7 +258,7 @@ if [ "${GITHUB_REF_NAME:-}" = "feat/axyon-iphone-linux" ]; then
     grep -q 42 "$DATA/tmp/axyon-linux-ok" || fail "Linux did not run Lua"
     cat "$DATA/tmp/axyon-linux-ok"
     previous="$SHOTS/01-terminal.png"
-    for screen in 02-preview 03-files 04-editor 05-tasks 06-result 07-chart 08-genesis 09-builder 10-field 11-proposal 12-forecast; do
+    for screen in 02-preview 03-files 04-editor 05-tasks 06-result 07-chart 08-genesis 09-builder 10-field 11-proposal 12-forecast 13-lab 14-tool; do
         name="${screen#*-}"
         touch "$DATA/tmp/axyon-show-$name"
         for i in $(seq 1 60); do

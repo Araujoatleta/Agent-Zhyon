@@ -23,7 +23,7 @@ const catalog=[
 ["Programação","Projeto,Versão,Ambiente,Problema,Teste","Reproduzir,Investigar,Corrigir,Testar,Publicar","codig|software|program"],
 ["Conteúdo","Pauta,Canal,Público,Referência,Formato","Pesquisa,Roteiro,Produção,Revisão,Publicação","marketing|conteudo|video"],
 ["Pesquisa","Hipótese,Fonte,Autor,Evidência,Limitação","Pergunta,Coleta,Comparação,Revisão","pesquis|fontes"],
-["Equipe","Nome,Função,Horas,Taxa,Comissão","Cadastro,Apuração,Conferência,Fechamento","funcion|equipe|comiss"],
+["Equipe","Nome,Função,Horas,Taxa,Vendas,Percentual","Cadastro,Apuração,Conferência,Fechamento","funcion|equipe|comiss"],
 ["Eventos","Evento,Local,Fornecedor,Entrega,Contato","Briefing,Contratação,Execução,Fechamento","evento|festa"],
 ["Seguros","Ocorrência,Apólice,Bem,Protocolo,Pendência","Registro,Documentos,Revisão,Conclusão","seguro|sinistro"],
 ["Viagens","Destino,Reserva,Passageiro,Transporte,Documento","Planejar,Reservar,Em viagem,Retorno","viag|turis"],
@@ -129,6 +129,7 @@ function home(){
         button("＋ Criar aplicativo",()=>builder(),"primary","gCreate"));
     hero.classList.add("gHero");
     body.append(hero,group(button("Busca",search),button("Processos",processes),button("Preferências",profile)));
+    body.append(tile("Laboratório de ferramentas","Crie, teste e guarde funções · "+(state.tools||[]).length+" salvas",lab,"gLab"));
     if(due.length){
         body.append(title("Próximos compromissos"));
         for(const [a,r] of due.slice(0,4))body.append(tile(r.values[0],date(r.due)+" · "+a.name,()=>detail(a.id,r.id)))
@@ -161,23 +162,68 @@ function search(){
     show("search","Buscar em projetos",home);
     const q=field("Nome, pessoa, objeto, fonte ou nota","","search","gSearch");
     const results=node("div","");
+    const answer=node("div","");
+    let matches=[];
     function find(){
-        results.replaceChildren();
+        results.replaceChildren();answer.replaceChildren();matches=[];
         const phrase=fold(val(q));
         for(const a of state.apps)for(const r of a.rows){
             if(results.children.length>=60)return;
-            if(fold([a.name,...r.values,r.notes,...r.links.map(l=>l.title+" "+l.text)].join(" ")).includes(phrase))
+            if(fold([a.name,...r.values,r.notes,...r.links.map(l=>l.title+" "+l.text)].join(" ")).includes(phrase)){
+                matches.push({a,r});
                 results.append(tile(r.values[0],a.name+" · "+date(r.at),()=>detail(a.id,r.id)));
+            }
         }
         if(!results.children.length)results.append(hint("Nenhum registro encontrado."))
     }
-    q.controlInput.oninput=find;body.append(q,results);find()
+    q.controlInput.oninput=find;body.append(q);
+    if(bridge){
+        const question=field("Pergunte sobre as primeiras cinco fichas","","text","gSearchQuestion",500);
+        body.append(question,button("Consultar histórico com IA local",async()=>{
+            if(!val(question)||!matches.length)throw Error("Digite uma pergunta e filtre as fichas.");
+            const group=matches.slice(0,5),asked=val(question);
+            const evidence=group.map(({a,r},i)=>"["+(i+1)+"] "+date(r.at)+" "+report(a,r,true).slice(0,680)).join("\n");
+            answer.replaceChildren(hint("Analisando as fichas no aparelho…"));
+            const text=await ask("Responda com as referências [1], [2] das fichas. Não deduza fatos ausentes.",asked,evidence);
+            if(!answer.isConnected)return;
+            answer.replaceChildren(card(node("pre",text),...group.map(({a,r},i)=>tile("["+(i+1)+"] "+r.values[0],a.name,()=>detail(a.id,r.id)))))
+        }),answer)
+    }
+    body.append(results);find()
 }
 function parts(value,max){
     const arr=value.split(/[,;\n]+/).map(s=>s.trim()).filter(Boolean);
     if(!arr.length||arr.length>max||arr.some(t=>t.length>60)||new Set(arr.map(fold)).size!==arr.length)
         throw Error("Use de 1 a "+max+" nomes distintos de até 60 caracteres.");
     return arr;
+}
+// A small declarative rule language. No eval, external references or executable cells.
+function parseRules(value,fields){
+    if(!value.trim())return [];
+    const labels=new Set(fields.map(fold));
+    const rules=value.split("\n").filter(x=>x.trim()).map(line=>{
+        const match=line.match(/^([^=]{1,45})=([^+*/%=]+?)([+*/%\-])([^=]+)$/);
+        if(!match)throw Error("Use Resultado = Campo A * Campo B, uma regra por linha.");
+        const [,name,left,op,right]=match.map(t=>t.trim());
+        const a=fields.map(fold).indexOf(fold(left)),b=fields.map(fold).indexOf(fold(right));
+        if(!name||labels.has(fold(name))||a<0||b<0)throw Error("Verifique os nomes neste cálculo: "+line);
+        labels.add(fold(name));
+        return {name,a,b,op}
+    });
+    if(rules.length>8)throw Error("Use até oito regras.");
+    return rules
+}
+function calculated(a,r){
+    return (a.rules||[]).map(rule=>{
+        const read=i=>{
+            if(!/^-?\d{1,8}([.,]\d{1,4})?$/.test(r.values[i]))throw Error("Preencha "+a.fields[i]+" com um número sem separador de milhar.");
+            return Number(r.values[i].replace(",","."))
+        };
+        const x=read(rule.a),y=read(rule.b);
+        const n=rule.op==="+"?x+y:rule.op==="-"?x-y:rule.op==="*"?x*y:rule.op==="/"?x/y:x*y/100;
+        if(!Number.isFinite(n)||Math.abs(n)>1e12)throw Error("Divisão por zero ou resultado fora do limite.");
+        return n.toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2,useGrouping:false})
+    })
 }
 function builder(index=0,copy=null){
     checkWritable();show("builder","Criar aplicativo",home);
@@ -186,11 +232,17 @@ function builder(index=0,copy=null){
     options.controlInput.selectedIndex=index;
     const name=field("Nome","","text","gName",70),fields=field("Campos separados por vírgula","","area","gFields",600);
     const stages=field("Etapas do processo","","area","gStages",420);
+    const rules=field("Cálculos opcionais","","area","gRules",650);
+    const settings=node("details","");
+    settings.append(node("summary","Cálculos automáticos"),hint("Uma regra por linha. Exemplo com dois campos numéricos: Total = Horas * Taxa. Use +, − (hífen), *, / ou % para percentual. Resultados entram no relatório, separados dos itens cobrados."),rules);
     function fill(i){
         const c=catalog[i];name.controlInput.value=c[0];fields.controlInput.value=c[1];stages.controlInput.value=c[2];
+        rules.controlInput.value=c[0]==="Equipe"?"Remuneração = Horas * Taxa\nComissão = Vendas % Percentual":"";
+        settings.open=!!val(rules)
     }
     fill(index);
     if(copy){name.controlInput.value=copy.name+" · cópia";fields.controlInput.value=copy.fields.join(", ");stages.controlInput.value=copy.stages.join(", ")}
+    if(copy)rules.controlInput.value=(copy.rules||[]).map(r=>r.name+" = "+copy.fields[r.a]+" "+r.op+" "+copy.fields[r.b]).join("\n");
     options.controlInput.onchange=()=>fill(+val(options));
     const suggest=button("Sugerir estrutura",async()=>{
         if(!val(goal))throw Error("Descreva seu objetivo.");
@@ -204,11 +256,13 @@ function builder(index=0,copy=null){
         if(!Array.isArray(data.fields)||!Array.isArray(data.stages)||typeof data.name!=="string")throw Error("Revise o modelo de partida.");
         const fs=parts(data.fields.join(","),10),ss=parts(data.stages.join(","),7);
         name.controlInput.value=data.name.slice(0,70);fields.controlInput.value=fs.join(", ");stages.controlInput.value=ss.join(", ");
+        rules.controlInput.value="";
     });
-    body.append(goal,group(suggest),options,name,fields,stages,hint("O primeiro campo identifica cada registro. Todos os apps incluem prazos, fontes, custos e histórico."),
+    body.append(goal,group(suggest),options,name,fields,stages,settings,hint("O primeiro campo identifica cada registro. Todos os apps incluem prazos, fontes, custos e histórico."),
         button("Criar e abrir",async()=>{
             if(!val(name))throw Error("Informe um nome.");
             const a={id:nonce(),name:val(name),goal:val(goal),fields:parts(val(fields),10),stages:parts(val(stages),7),rows:[]};
+            a.rules=parseRules(val(rules),a.fields);
             await save("Aplicativo criado · "+a.name,s=>s.apps.unshift(a));project(a.id);
         },"primary","gBuild"))
 }
@@ -284,12 +338,20 @@ function form(id,rid){
         list.append(el)
     }
     if(r?.items.length)r.items.forEach(item);else item();
-    body.append(hint(a.name),...inputs,notes,due,title("Itens do orçamento"),list,button("＋ Adicionar item",()=>{
+    const calc=hint("");
+    function previewCalc(){
+        try{calc.textContent=calculated(a,{values:inputs.map(val)}).map((v,i)=>a.rules[i].name+" · "+v).join("\n")}
+        catch(e){calc.textContent=e.message}
+    }
+    for(const f of inputs)f.controlInput.oninput=previewCalc;
+    previewCalc();
+    body.append(hint(a.name),...inputs,calc,notes,due,title("Itens do orçamento"),list,button("＋ Adicionar item",()=>{
         if(list.children.length>=30)throw Error("Até 30 itens.");item()
     }),cost,button("Salvar registro",async()=>{
         if(!val(inputs[0]))throw Error("Preencha o primeiro campo.");
         const data={stage:0,closed:false,links:[],id:nonce(),...r,values:inputs.map(val),notes:val(notes),due:val(due),
             items:[...list.children].map(el=>el.read()).filter(Boolean),cost:amount(val(cost))};
+        calculated(a,data);
         await commit(id,data,(r?"Registro editado":"Registro criado")+" · "+a.name);
         if(r?.due&&r.due!==data.due&&bridge)await call("cancelReminder",{id:data.id});
         if(state.mode==="prepare")deliver(id,data.id);else detail(id,data.id)
@@ -297,6 +359,7 @@ function form(id,rid){
 }
 function report(a,r,internal=false){
     const lines=[a.name,...a.fields.map((f,i)=>r.values[i]?f+" — "+r.values[i]:"").filter(Boolean)];
+    lines.push(...calculated(a,r).map((v,i)=>a.rules[i].name+" — "+v));
     if(r.items.length)lines.push("","ITENS",...r.items.map(t=>t.name+"   "+t.qty+" × "+fmtMoney(t.price)+"   "+fmtMoney(t.qty*t.price)),"","TOTAL     "+fmtMoney(total(r)));
     if(internal)lines.push("","Etapa · "+(r.closed?"Concluído":a.stages[r.stage]),"Compromisso · "+(r.due?date(r.due):"Pendente"),
         "Custo · "+fmtMoney(r.cost),r.notes,...r.links.map((l,i)=>"["+(i+1)+"] "+l.title+" · "+l.ref+"\n"+l.text));
@@ -319,7 +382,8 @@ function detail(id,rid){
     },"primary","gAdvance"));
     body.append(status,group(button("Editar",()=>form(id,rid)),button("Proposta",()=>deliver(id,rid),"","gProposal"),button("Cenários",()=>scenario(id,rid),"","gScenario")),
         tile("Equipe local",agentName||"Escolha um modelo no Cérebro local",()=>council(id,rid),"gTeam"),
-        tile("Fontes e memória",r.links.length+" anexos · câmera, voz, 3D e arquivos",()=>sourcesView(id,rid),"gSources"));
+        tile("Fontes e memória",r.links.length+" anexos · câmera, voz, 3D e arquivos",()=>sourcesView(id,rid),"gSources"),
+        tile("Relações e decisões","Conectar pessoas, objetos e outros projetos",()=>connections(id,rid),"gRelations"));
     if(r.due&&!r.closed)body.append(tile("Agendar aviso",date(r.due),async()=>{
         checkWritable();
         if(!bridge)throw Error("Notificações disponíveis no iPhone.");
@@ -345,6 +409,52 @@ function detail(id,rid){
         if(bridge)await call("cancelReminder",{id:rid});project(id)
     },"gBack"))
 }
+function connections(id,rid){
+    const a=app(id),r=get(a,rid),refresh=()=>connections(id,rid);
+    show("connections","Relações e decisões",()=>detail(id,rid));
+    const decision=field("Decisão, motivo e resultado esperado","","area","gDecision",1800);
+    const add=button("Registrar decisão",async()=>{
+        if(!val(decision)||r.links.length>=24)throw Error("Informe uma decisão e confira o limite de 24 fontes.");
+        const l={at:now(),title:"Decisão",ref:"Registro pessoal",text:val(decision)};
+        await commit(id,{...r,links:[...r.links,l]},"Decisão registrada · "+a.name);refresh()
+    });
+    body.append(hint(r.values[0]),decision,add);
+    for(const l of [...r.links].reverse().filter(x=>x.ref==="Registro pessoal"))
+        body.append(card(hint(date(l.at)),node("pre",l.text),button("Usar como preferência",async()=>{
+            checkWritable();
+            if(!confirm("Incluir esta decisão nas instruções da equipe local em todos os projetos?"))return;
+            await save("Preferência aprendida de uma decisão",s=>{
+                const text=[s.preferences,l.text].filter(Boolean).join("\n");
+                if(text.length>800)throw Error("Resuma suas preferências em até 800 caracteres.");
+                s.preferences=text
+            });profile()
+        })));
+    const query=field("Buscar outra ficha","","search","gRelationQuery");
+    const listing=node("div","");
+    function find(){
+        listing.replaceChildren();
+        const terms=r.values.map(v=>fold(v.trim())).filter(v=>v.length>=4);
+        const candidates=[];
+        for(const other of state.apps)for(const row of other.rows){
+            if(rid===row.id)continue;
+            const out=(r.related||[]).includes(row.id),incoming=(row.related||[]).includes(rid);
+            const same=row.values.find(v=>terms.includes(fold(v.trim())));
+            if(val(query)&&!fold([other.name,...row.values].join(" ")).includes(fold(val(query))))continue;
+            candidates.push({other,row,out,incoming,same})
+        }
+        candidates.sort((x,y)=>(Number(y.out||y.incoming)*2+Number(!!y.same))-(Number(x.out||x.incoming)*2+Number(!!x.same)));
+        for(const {other,row,out,incoming,same} of candidates.slice(0,24)){
+            const info=other.name+(out?" · vinculada":incoming?" · apontou para esta ficha":same?" · coincide em "+same:"");
+            listing.append(card(tile(row.values[0],info,()=>detail(other.id,row.id)),button(out?"Remover vínculo":"Vincular",async()=>{
+                const ids=new Set(r.related||[]);
+                if(out)ids.delete(row.id);else ids.add(row.id);
+                await commit(id,{...r,related:[...ids]},out?"Vínculo removido":"Fichas vinculadas");refresh()
+            })))
+        }
+        if(!candidates.length)listing.append(hint("Crie outra ficha ou altere a busca."))
+    }
+    query.controlInput.oninput=find;body.append(title("Fichas relacionadas"),query,listing);find()
+}
 function versions(id,rid){
     const a=app(id),r=get(a,rid);
     show("versions","Versões",()=>detail(id,rid));
@@ -366,7 +476,7 @@ async function toLinux(name,text){
 }
 async function csv(a,linux){
     const cell=s=>{let t=String(s);if(/^\s*[=+\-@]/.test(t))t="'"+t;return '"'+t.replaceAll('"','""')+'"'};
-    const text=[["Registro","Total",...a.fields.slice(1),"Etapa","Compromisso"],...a.rows.map(r=>[r.values[0],(total(r)/100).toFixed(2).replace(".",","),...r.values.slice(1),r.closed?"Concluído":a.stages[r.stage],r.due])]
+    const text=[["Registro","Total",...a.fields.slice(1),...(a.rules||[]).map(t=>t.name),"Etapa","Compromisso"],...a.rows.map(r=>[r.values[0],(total(r)/100).toFixed(2).replace(".",","),...r.values.slice(1),...calculated(a,r),r.closed?"Concluído":a.stages[r.stage],r.due])]
         .map(row=>row.map(cell).join(";")).join("\n");
     const name="projeto-"+nonce()+".csv";
     if(linux)return toLinux(name,text);
@@ -474,8 +584,10 @@ function council(id,rid){
         try{
             for(const who of chain){
                 const line=card(title(who),hint("Processando no aparelho…"));output.append(line);
-                const evidence=report(a,r,true).slice(0,2300)+"\nParecer anterior\n"+previous.slice(0,1200);
-                const response=await ask(roles[who],val(goal)+"\nPreferências: "+state.preferences.slice(0,450),evidence);
+                const relations=state.apps.flatMap(p=>p.rows.filter(x=>r.related?.includes(x.id))
+                    .map(x=>p.name+" · "+x.values[0]+" · "+date(x.at)));
+                const evidence=report(a,r,true).slice(0,1950)+"\nVínculos: "+relations.join(", ").slice(0,370)+"\nParecer anterior\n"+previous.slice(0,1200);
+                const response=await ask(roles[who],val(goal).slice(0,520)+"\nPreferências: "+state.preferences,evidence);
                 if(stopped||!line.isConnected)return;
                 line.replaceChildren(title(who),node("pre",response));
                 previous=response;
@@ -509,7 +621,8 @@ function processes(){
         const inspect=node("details","");inspect.append(node("summary",f.commands.length+" etapas"),node("pre",f.commands.join("\n\n")));
         body.append(card(title(f.goal),inspect,group(button("Reutilizar",async()=>{
             checkWritable();
-            if(job||taskRunning||active||!booted)throw Error("Aguarde o Linux e limpe a tarefa anterior em Tarefas → Nova.");
+            if(taskRunning||ticket||active||!booted||saving)throw Error("Aguarde o Linux e a tarefa em andamento.");
+            if(job&&!confirm("Trocar o registro da última tarefa pelo processo salvo? Os arquivos serão mantidos."))return;
             createTask(f.goal,"recorded");
             job.commands=f.commands.map(s=>s.replaceAll(f.folder,job.folder));
             job.limit=job.commands.length;
@@ -520,6 +633,77 @@ function processes(){
         }))))
     }
     body.append(button("Abrir Tarefas",()=>page("tasks")))
+}
+function lab(){
+    show("lab","Ferramentas",home);
+    body.append(hint("Rode funções no Linux local. Um teste confirma somente o exemplo escolhido."),
+        button("＋ Nova ferramenta",()=>studio(),"primary","gToolNew"));
+    for(const t of state.tools||[])body.append(tile(t.name,t.language+" · "+date(t.at),()=>studio(t)));
+    body.append(title("Exemplos editáveis"),
+        tile("Total com desconto","MicroPython · aplicar 10% de desconto",()=>studio({name:"Desconto de 10%",language:"MicroPython",input:"200",expected:"180.00",code:"print('%.2f' % (float(entrada) * 0.9))"}),"gDiscount"),
+        tile("Contar palavras","JavaScript · texto para contagem",()=>studio({name:"Contar palavras",language:"JavaScript",input:"Trabalho no iPhone",expected:"3",code:"console.log(entrada.trim() ? entrada.trim().split(/\\s+/).length : 0)"}),"gCounter"))
+}
+function studio(t={}){
+    checkWritable();
+    show("studio",t.name||"Nova ferramenta",lab);
+    const name=field("Nome e finalidade",t.name||"","text","gToolName",150),
+        lang=select("Ambiente",["MicroPython","JavaScript"]),
+        code=field("Código",t.code||"","area","gCode",3300),
+        input=field("Entrada de teste",t.input||"","area","gInput",700),
+        expected=field("Saída esperada",t.expected||"","area","gExpected",1200);
+    lang.controlInput.selectedIndex=t.language==="JavaScript"?1:0;
+    code.controlInput.autocapitalize="off";code.controlInput.spellcheck=false;
+    const langName=()=>lang.controlInput.selectedIndex?"JavaScript":"MicroPython";
+    const read=()=>({name:val(name),language:langName(),code:val(code),input:input.controlInput.value,expected:val(expected)});
+    const feedback=node("pre","","gOutput");
+    let proof="";
+    const generate=button("Sugerir código com IA",async()=>{
+        if(!val(name))throw Error("Descreva a função no nome.");
+        const language=langName();
+        const response=await ask("Escreva apenas código "+language+" sem Markdown.",
+            "Objetivo: "+val(name)+". A variável entrada já existe como string. Use "+(language==="JavaScript"?"console.log":"print")+
+            " para devolver o valor. Sem rede, arquivos, importações ou comandos externos. Apenas cálculos ou texto.",
+            "Exemplo de entrada: "+input.controlInput.value+"\nSaída esperada: "+val(expected));
+        if(!code.isConnected)return;
+        const proposal=response.replace(/^\s*\x60{3}[^\n]*\n/,"").replace(/\x60{3}\s*$/,"").trim();
+        if(!proposal||proposal.length>3300)throw Error("Resposta vazia ou longa demais.");
+        if(val(code)&&!confirm("Substituir o código atual pela sugestão?"))return;
+        code.controlInput.value=proposal;editing=true;proof="";keep.hidden=true
+    });
+    const keep=button("Guardar ferramenta",async()=>{
+        const data=read();
+        if(!data.name||proof!==JSON.stringify(data))throw Error("Dê um nome e teste novamente.");
+        await save("Ferramenta testada · "+data.name,s=>{
+            const tools=s.tools||(s.tools=[]);
+            tools.unshift({...data,id:nonce(),at:now()})
+        });
+        lab()
+    },"primary","gKeep");
+    keep.hidden=true;
+    const runButton=button("Executar teste",async()=>{
+        checkWritable();
+        const data=read();
+        if(!safeScript(data.code)||!data.name)throw Error("Informe nome e código válido.");
+        if(!booted||saving||active||taskRunning||ticket)throw Error("Aguarde o Linux ou a tarefa em andamento.");
+        const js=data.language==="JavaScript";
+        const src=(js?"const ":"")+"entrada = "+JSON.stringify(data.input)+(js?";":"")+"\n"+data.code;
+        const command=(js?"qjs -e ":"micropython -c ")+"'"+src.replaceAll("'","'\\''")+"'";
+        if(command.length>12000)throw Error("Reduza o tamanho do código ou da entrada.");
+        if(!confirm("Executar no Linux? Confira todo o código. Ele pode ler ou apagar arquivos de /mnt. A cópia de recuperação será substituída. A entrada aparecerá no terminal."))return;
+        proof="";keep.hidden=true;feedback.textContent="Executando…";
+        const result=await protectedRun(command);
+        const success=result.code===0 && !result.warning && data.expected!=="" && result.output===data.expected;
+        feedback.textContent=(success?"✓ Resultado confirmado":result.code===0?"Confira o resultado":"Falha na execução")+"\n"+(result.error||result.output||"Sem saída")+"\n"+(result.warning||"");
+        if(success&&JSON.stringify(read())===JSON.stringify(data)){proof=JSON.stringify(data);keep.hidden=false}
+        feedback.scrollIntoView({block:"nearest"})
+    },"primary","gToolRun");
+    for(const f of [name,lang,code,input,expected])f.controlInput.oninput=()=>{editing=true;proof="";keep.hidden=true};
+    body.append(name,lang,input,expected,hint("O programa recebe a string entrada. Use print ou console.log. Revise antes de rodar."),
+        generate,code,group(runButton,button("Parar",()=>{if(runButton.disabled)stop()})),feedback,keep);
+    if(t.id)body.append(button("Excluir da biblioteca",async()=>{
+        if(!confirm("Excluir a versão salva?"))return;
+        await save("Ferramenta removida",s=>{s.tools=s.tools.filter(x=>x.id!==t.id)});lab()
+    }))
 }
 async function ensure(){
     if(state)return;

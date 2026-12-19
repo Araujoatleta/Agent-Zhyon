@@ -67,6 +67,8 @@
     <button data-command="ls -lah">Listar</button>
     <button data-command="free -m; df -h /mnt">Memória</button>
     <button data-command="lua -e 'print(2^16)'">Lua</button>
+    <button data-command="micropython -c 'print(sum(range(101)))'">MicroPython</button>
+    <button data-command="qjs -e 'console.log([2,3,4].map(n => n*n))'">JavaScript</button>
     <button id="report">Gerar relatório</button>
     <button id="clear">Limpar</button>
   </div>
@@ -91,7 +93,7 @@
 <section id="edit" hidden>
   <div class="row"><button id="back">‹ Voltar</button><input id="filename" autocorrect="off" autocapitalize="off" aria-label="Nome do arquivo" placeholder="nota.txt"></div>
   <textarea id="text" class="pane" autocapitalize="off" spellcheck="false" autocorrect="off" aria-label="Editor"></textarea>
-  <div class="row scroll"><button id="save" class="primary">Salvar</button><button id="show">Visualizar</button><button id="export">Exportar</button><button id="analyze">Analisar</button></div>
+  <div class="row scroll"><button id="save" class="primary">Salvar</button><button id="testFile">Testar</button><button id="show">Visualizar</button><button id="export">Exportar</button><button id="analyze">Analisar</button></div>
 </section>
 <section id="preview" hidden>
   <div class="row"><select id="pick" aria-label="Escolha o arquivo"></select><button id="open">Editar</button></div>
@@ -116,7 +118,7 @@
   <p>Buildroot Linux · x86 · 96 MiB. Máquina emulada e isolada. Não acessa a rede, as senhas ou o sistema do iPhone.</p>
   <p>Cada execução inicia um shell em /mnt. No app, até 512 itens, 4 MiB por arquivo e 12 MiB no total. Na versão de navegador, 128 itens, 1 MiB por arquivo e 3 MiB no total. Links e arquivos especiais não são salvos.</p>
   <p>Para restaurar a última cópia salva de /mnt, reinicie a máquina. Dados fora de /mnt serão perdidos.</p>
-  <details><summary>Créditos e licença</summary><p>Linux 6.8.12 e BusyBox · Buildroot de copy.sh · SeaBIOS · VGA BIOS · v86 0.5.494</p><pre>@@license@@</pre></details>
+  <details><summary>Créditos e licença</summary><p>Linux 6.8.12 e BusyBox · Buildroot de copy.sh · SeaBIOS · VGA BIOS · v86 0.5.494 · Alpine Linux 3.23 x86 · MicroPython 1.26.1 · QuickJS 2025-04-26 · musl · libffi</p><pre>@@license@@</pre></details>
   <div class="row"><button id="restart">Reiniciar Linux</button><button id="close" class="primary">Fechar</button></div>
 </dialog>
 </main>
@@ -124,7 +126,7 @@
 <script>(function(Worker){@@engine@@
 }).call(window, undefined);</script>
 <script>
-const images={wasm:"@@wasm@@",fallback:"@@fallback@@",bios:"@@bios@@",vga:"@@vga@@",linux:"@@linux@@"};
+const images={wasm:"@@wasm@@",fallback:"@@fallback@@",bios:"@@bios@@",vga:"@@vga@@",linux:"@@linux@@",mpy:"@@mpy@@",qjs:"@@qjs@@",musl:"@@musl@@",ffi:"@@ffi@@"};
 </script>
 <script>@@desktop@@</script>
 </body>

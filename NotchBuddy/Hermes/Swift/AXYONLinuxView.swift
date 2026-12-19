@@ -55,6 +55,7 @@ struct AXYONLinuxView: View {
                         NavigationLink("Leitura pela câmera") { AXYONEyesView() }
                         NavigationLink("Gravações e transcrições") { AXYONEarsView() }
                         NavigationLink("Ambientes 3D") { AXYONRoomsView() }
+                        NavigationLink("Casa e rotinas") { AXYONHouseView() }
                         NavigationLink("Memória") { AXYONMemoryView() }
                         Button("Desligar Linux", role: .destructive) { vm.shutDown() }
                     } label: { Image(systemName: "ellipsis.circle") }
@@ -123,6 +124,12 @@ private final class LinuxWebSession: NSObject, WKNavigationDelegate {
     let view: WKWebView
     var address = ""
     var error: String?
+    var question = ""
+    var response = ""
+    var reading = false
+    var source = ""
+    var links: [URL] = []
+    private var pageID = UUID()
     override init() {
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
@@ -150,6 +157,68 @@ private final class LinuxWebSession: NSObject, WKNavigationDelegate {
     }
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         address = webView.url?.absoluteString ?? ""
+        response = ""
+        source = ""
+        error = nil
+        links = []
+        pageID = UUID()
+    }
+    func inspectLinks() {
+        let id = pageID
+        let js = """
+        return [...new Set(Array.from(document.links).filter(a=>a.innerText.trim() && a.protocol==='https:' &&
+            !a.username && !a.password && a.href.length<2000).map(a=>a.href))].slice(0,50);
+        """
+        view.callAsyncJavaScript(js, arguments: [:], in: nil, in: .defaultClient) { [weak self] result in
+            guard let self, id == self.pageID else { return }
+            let urls = (try? result.get() as? [String]) ?? []
+            self.links = urls.compactMap { URL(string: $0) }.filter { $0.scheme == "https" }
+            if self.links.isEmpty { self.error = "Nenhum link HTTPS com texto nesta página." }
+        }
+    }
+
+    func readPage(save: Bool) {
+        guard !reading, let site = view.url, site.scheme == "https" else { error = "Abra uma página HTTPS."; return }
+        let id = pageID
+        let asked = question.trimmingCharacters(in: .whitespacesAndNewlines)
+        let js = """
+        const clean = new URL(location.href);
+        clean.hash=''; clean.search=''; clean.username=''; clean.password='';
+        const text=(document.querySelector('article') || document.querySelector('main') || document.body).innerText;
+        return clean.href+'\\n'+document.title.slice(0,250)+'\\n\\n'+text.slice(0,120000);
+        """
+        error = nil
+        reading = true
+        view.callAsyncJavaScript(js, arguments: [:], in: nil, in: .defaultClient) { [weak self] result in
+            guard let self else { return }
+            guard id == self.pageID, let text = try? result.get() as? String, !text.isEmpty else {
+                self.reading = false
+                self.error = "Não foi possível ler a página."
+                return
+            }
+            if save {
+                AXYONLinux.shared.bring("web-\(UUID().uuidString.prefix(8)).txt", data: Data(text.utf8)) { message in
+                    self.reading = false
+                    self.error = message
+                    self.response = message == nil ? "Página salva em Arquivos. Você pode abrir outras páginas e comparar os textos salvos." : ""
+                    self.source = ""
+                }
+                return
+            }
+            Task { @MainActor in
+                defer { self.reading = false }
+                do {
+                    let answer = try await AXYONLocalBrain.shared.linuxDraft(
+                        question: asked.isEmpty ? "Resuma o trecho, destaque os fatos e o que falta verificar." : asked,
+                        excerpt: text, command: false)
+                    guard id == self.pageID else { return }
+                    self.response = answer
+                    self.source = String(text.prefix { $0 != "\n" })
+                } catch {
+                    self.error = error.localizedDescription
+                }
+            }
+        }
     }
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
         if (error as NSError).code != NSURLErrorCancelled { self.error = error.localizedDescription }
@@ -159,6 +228,7 @@ private final class LinuxWebSession: NSObject, WKNavigationDelegate {
 private struct LinuxBrowser: View {
     @Environment(\.dismiss) private var dismiss
     @State private var session = LinuxWebSession()
+    @State private var readingPanel = false
     var body: some View {
         NavigationStack {
             VStack {
@@ -171,21 +241,58 @@ private struct LinuxBrowser: View {
                     Button("Voltar", systemImage: "chevron.left") { session.view.goBack() }
                     Button("Avançar", systemImage: "chevron.right") { session.view.goForward() }
                     Spacer()
-                    Button {
-                        session.view.evaluateJavaScript("location.href+'\\n'+document.title+'\\n\\n'+document.body.innerText.slice(0,120000)") { value, error in
-                            guard let text = value as? String else {
-                                session.error = error?.localizedDescription ?? "Abra uma página primeiro."
-                                return
-                            }
-                            AXYONLinux.shared.bring("web-\(UUID().uuidString.prefix(8)).txt", data: Data(text.utf8))
-                            dismiss()
-                        }
-                    } label: { Label("Salvar texto em /mnt", systemImage: "square.and.arrow.down").labelStyle(.titleAndIcon) }
-                    .disabled(!AXYONLinux.shared.ready)
+                    Button("Pesquisar na página", systemImage: "text.magnifyingglass") {
+                        session.inspectLinks()
+                        readingPanel = true
+                    }
+                    Button { session.readPage(save: true); readingPanel = true }
+                    label: { Label("Salvar texto", systemImage: "square.and.arrow.down").labelStyle(.titleAndIcon) }
+                    .disabled(!AXYONLinux.shared.ready || session.reading)
                 }.labelStyle(.iconOnly).padding()
             }
             .navigationTitle("Navegador").navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Fechar") { dismiss() } }
+            .sheet(isPresented: $readingPanel) {
+                NavigationStack {
+                    List {
+                        Section("Leitura local · trecho inicial de até 3.800 caracteres") {
+                            TextField("Pergunte sobre esta página", text: $session.question, axis: .vertical)
+                            Button("Analisar com IA local") { session.readPage(save: false) }
+                                .disabled(session.reading || !AXYONLocalBrain.shared.canThink)
+                            if !AXYONLocalBrain.shared.canThink { Text("Selecione um modelo em Cérebro local.").font(.footnote) }
+                            if session.reading { ProgressView() }
+                            if let error = session.error { Text(error).foregroundStyle(.red) }
+                            if !session.response.isEmpty {
+                                Text(session.response).textSelection(.enabled)
+                                if !session.source.isEmpty {
+                                    Button("Salvar análise com a fonte") {
+                                        let note = session.source + "\nAnálise local\n\n" + session.response
+                                        AXYONLinux.shared.bring("analise-\(UUID().uuidString.prefix(8)).txt", data: Data(note.utf8)) { message in
+                                            session.error = message
+                                            if message == nil { readingPanel = false }
+                                        }
+                                    }.disabled(!AXYONLinux.shared.ready)
+                                }
+                            }
+                        }
+                        Section("Links da página") {
+                            ForEach(session.links, id: \.self) { link in
+                                Button {
+                                    readingPanel = false
+                                    session.view.load(URLRequest(url: link))
+                                } label: {
+                                    VStack(alignment: .leading) {
+                                        Text(link.host ?? "").bold()
+                                        Text(link.path).font(.caption).lineLimit(2)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    .navigationTitle("Pesquisar")
+                    .toolbar { Button("Voltar") { readingPanel = false } }
+                }
+            }
         }
     }
 }

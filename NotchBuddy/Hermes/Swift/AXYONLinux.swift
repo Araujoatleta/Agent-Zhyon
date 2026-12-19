@@ -201,9 +201,20 @@ final class AXYONLinux: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
         }
     }
 
-    func bring(_ name: String, data: Data) {
-        guard ready, data.count <= 4_194_304 else { problem = "Aguarde o Linux e use um arquivo de até 4 MiB."; return }
-        call("return linux.receive(name, contents)", ["name": name, "contents": data.base64EncodedString()])
+    func bring(_ name: String, data: Data, completion: (@MainActor (String?) -> Void)? = nil) {
+        guard ready, let web, data.count <= 4_194_304 else {
+            let reason = "Aguarde o Linux e use um arquivo de até 4 MiB."
+            if let completion { completion(reason) } else { problem = reason }
+            return
+        }
+        web.callAsyncJavaScript("return await linux.receive(name, contents)",
+            arguments: ["name": name, "contents": data.base64EncodedString()], in: nil, in: .page) { [weak self] result in
+            switch result {
+            case .success: completion?(nil)
+            case .failure(let error):
+                if let completion { completion(error.localizedDescription) } else { self?.problem = error.localizedDescription }
+            }
+        }
     }
 
     func importFile(_ url: URL) {
@@ -314,7 +325,9 @@ final class AXYONLinux: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
         let js = """
         const res = await linux.run("mkdir -p projeto; echo 'AXYON' > projeto/teste.txt; cat projeto/teste.txt; lua -e 'print(6*7)'");
         if (res.code || !res.output.includes("AXYON") || !res.output.includes("42") || res.warning) throw Error("Linux smoke test failed");
-        return res.output;
+        const scripts = await linux.run("micropython -c 'print(8*8)' && qjs -e 'console.log(9*9)'");
+        if (scripts.code || !scripts.output.includes("64") || !scripts.output.includes("81") || scripts.warning) throw Error("Runtime smoke test failed");
+        return res.output + " | " + scripts.output;
         """
         web?.callAsyncJavaScript(js, arguments: [:], in: nil, in: .page) { [weak self] value in
             guard case .success(let output) = value, let text = output as? String else {
@@ -380,6 +393,15 @@ final class AXYONLinux: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
                     await document.querySelector('#gBody .gBack').onclick();
                     await document.getElementById('gScenario').onclick();
                     return document.querySelector('.gChart').innerText.includes('31.728,00');
+                    """),
+                    ("lab", """
+                    document.getElementById('gHome').click();
+                    await document.getElementById('gLab').onclick();
+                    return !!document.getElementById('gDiscount');
+                    """),
+                    ("tool", """
+                    await document.getElementById('gDiscount').onclick();
+                    return document.getElementById('gCode').value.includes('float');
                     """)
                 ]
                 for (name, script) in steps {

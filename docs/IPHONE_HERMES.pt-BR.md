@@ -15,6 +15,69 @@ continua sendo uma opção: pareado, ele acrescenta a casa dele, os agentes (Cla
 4. No iOS 16 ou mais novo, na primeira vez: **Ajustes → Privacidade e Segurança → Modo de Desenvolvedor** → ligue (o
    iPhone reinicia e pergunta de novo: confirme).
 
+## Genesis no iPhone
+
+Abra **Chat → … → Genesis** ou use o cartão **Genesis** no núcleo. Não é preciso configurar
+um provedor de chat para usar os formulários, os cálculos, o PDF ou o laboratório manual.
+Os 30 modelos são pontos de partida editáveis no próprio app. Os campos, as etapas e as
+regras formam um aplicativo interno. Eles não instalam um novo ícone no iOS.
+
+### Teste rápido em modo avião
+
+1. Escolha **Climatização → Criar e abrir → Novo registro**. Preencha o cliente e o equipamento.
+2. Em **Itens do orçamento**, informe Higienização, quantidade 2 e preço unitário 250,50.
+   Informe 170,50 como custo e escreva uma nota interna. Salve.
+3. Confira o total de R$ 501,00 e a diferença de R$ 330,50. Avance uma etapa e abra **Versões**
+   para conferir a versão anterior. **Proposta** permite revisar e exportar o PDF no iPhone.
+   Revise os campos personalizados, que aparecem na proposta. O custo interno, os anexos
+   e as observações internas são omitidos.
+4. Em **Cenários**, compare o fluxo de caixa de 12 meses mudando o volume, os gastos fixos
+   e o prazo para receber. Com oito serviços por mês, pagamento à vista e sem despesas
+   fixas, o cenário base resulta em R$ 31.728,00. O cálculo supõe demanda constante
+   e não inclui impostos, inadimplência, juros ou investimentos iniciais.
+5. Feche e reabra o aplicativo. Pesquise pelo cliente em **Busca**. Teste também
+   **Equipe** para calcular remuneração e comissão a partir dos campos do formulário.
+
+### Recursos do projeto
+
+- **Criar aplicativo** permite escolher um modelo ou sugerir uma estrutura por objetivo.
+  Sem modelo local, a sugestão procura palavras-chave no catálogo. Com modelo, os nomes
+  propostos são revisáveis. Há até dez campos, sete etapas e oito cálculos entre dois campos.
+  Exemplo de regra com porcentagem: `Comissão = Vendas % Percentual`. O resultado não é
+  somado automaticamente aos itens faturados. Para mudar o esquema, duplique o aplicativo.
+- **Fontes e memória** copia para a ficha trechos selecionados de registros da memória,
+  transcrições, última leitura da câmera, medidas de ambientes 3D e arquivos do Linux.
+  Use o menu **…** para abrir os captadores e o globo para pesquisar. Confirme medidas,
+  identificadores e textos antes de usar. O registro mantém uma cópia, sem sincronização
+  automática com a fonte original. **Memorizar** cria uma nota separada, consultável pelo Hermes.
+- **Equipe local** alterna instruções para dez especialidades no mesmo modelo. Uma rodada
+  consulta até três perfis em sequência com trechos da ficha e do parecer anterior. A análise
+  local exige um modelo compatível selecionado. Cada parecer pode ser anexado à ficha.
+  **Rascunho no Hermes** prepara texto para revisar ao voltar ao chat. Só envie depois de
+  conferir o conteúdo e o provedor do chat.
+- **Relações e decisões** mostra coincidências de campos e deixa você vincular fichas
+  entre projetos. Registre uma decisão com seu motivo. Só **Usar como preferência** leva
+  o texto para as instruções compartilhadas da equipe. Na busca, filtre os registros por
+  palavra antes de consultar a IA. A resposta usa trechos das cinco primeiras fichas.
+- **Preferências** configura consulta, revisão ou preparação de proposta após salvar. São
+  modos de trabalho do Genesis. O acesso ao Linux e aos demais módulos do app é separado.
+  A ficha permite agendar aviso no iPhone. Confira a autorização de notificações e reagende
+  se mudar a data ou restaurar uma versão.
+- **Processos** reaproveita sequências do Linux. Após etapas bem-sucedidas, em **Tarefas**,
+  escolha **Guardar processo**. Confira as informações dos scripts antes de salvar. A próxima
+  execução muda a pasta automática da tarefa e preserva os demais caminhos do script. Cada
+  etapa exige revisão. Não guarde senhas. O registro do terminal inclui comandos e entradas.
+- **Laboratório de ferramentas** aceita funções em MicroPython ou JavaScript. A variável
+  `entrada` é uma string. Revise o código, execute o teste e confira a saída. A biblioteca
+  só aceita a função quando a saída coincide com a esperada. Um exemplo bem-sucedido não
+  prova que todos os casos funcionam. O teste executa dentro do Linux, pode alterar `/mnt`
+  e substitui a cópia de recuperação. Evite programas e entradas que contenham segredos.
+
+No iPhone a base SQLite do Genesis armazena um documento de até 12 MB, com oito versões
+anteriores por ficha e os 180 eventos mais recentes. O armazenamento fica no contêiner
+do app. Excluir o app pode apagar a base. CSVs e PDFs são exportações parciais. Excluir
+uma ficha não remove cópias em documentos, memórias, notas ou mensagens já enviadas.
+
 ## Computador Linux no iPhone
 
 Em **Chat → … → Linux**, espere o terminal exibir a versão do kernel e `/mnt`.
@@ -31,11 +94,14 @@ Abra **Arquivos** e toque em **projeto/resposta.txt**. O conteúdo esperado é `
 Feche o app, abra novamente e rode `cat projeto/resposta.txt`. Em **Terminal**, deslize
 os atalhos para encontrar **Gerar relatório**. O Linux cria um HTML e abre a prévia.
 
-* **Terminal** executa scripts BusyBox sh com Lua e awk. Cada execução começa em
+* **Terminal** executa scripts BusyBox sh com Lua, awk, MicroPython e QuickJS. Use
+  `micropython arquivo.py` e `qjs arquivo.js`. Os dois últimos rodam no Linux emulado,
+  com bibliotecas diferentes do CPython do Hermes e do Node.js. **Testar** no editor
+  prepara o comando no terminal para revisão. Cada execução começa em
   `/mnt`, sem entrada interativa, com limite de 25 segundos e 32 KiB de saída.
   A máquina tem 96 MiB de RAM emulada. O iOS pode suspendê-la quando o app sair da tela.
 * **Arquivos** importa, cria, edita e exporta documentos. Só `/mnt` persiste entre
-  inicializações, com até 128 itens, 1 MiB por arquivo e 3 MiB ao todo. Links e arquivos
+  inicializações, com até 512 itens, 4 MiB por arquivo e 12 MiB ao todo no iPhone. Links e arquivos
   especiais ficam de fora. Se o salvamento falhar, reduza o conteúdo antes de sair.
 * **Globo** abre um navegador HTTPS separado. Digite uma pesquisa para abrir o Google.
   **Salvar texto em /mnt** copia o endereço, o título e até 120 mil caracteres da página.

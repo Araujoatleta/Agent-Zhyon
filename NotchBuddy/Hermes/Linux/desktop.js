@@ -119,7 +119,7 @@ function openFile(f) {
     try { value=new TextDecoder("utf-8",{fatal:true}).decode(bytes(original)); binary=value.includes("\0"); }
     catch {binary=true}
     $("text").value=binary?"Arquivo binário. Use Exportar para abrir em outro aplicativo.":value;
-    $("text").disabled=$("save").disabled=$("show").disabled=$("analyze").disabled=binary;
+    $("text").disabled=$("save").disabled=$("show").disabled=$("analyze").disabled=$("testFile").disabled=binary;
     $("filename").disabled=binary;
     if(!f) $("filename").focus();
 }
@@ -253,8 +253,16 @@ async function init() {
     clearTimeout(bootTimer);
     // Wait for a serial acknowledgement so the setup line cannot leak into the first command.
     bootText="";
-    vm.serial0_send("stty -echo; export PS1='' TERM=dumb; cd /mnt; printf '\\036OK\\037'\n");
-    for(let i=0;i<200 && !bootText.includes("\x1eOK\x1f");i++) await new Promise(r=>setTimeout(r,50));
+    // Install in the ephemeral guest before mounting any user data. No native iOS execution.
+    const tools={musl:"/lib/ld-musl-i386.so.1",ffi:"/lib/libffi.so.8",mpy:"/bin/micropython",qjs:"/bin/qjs"};
+    const install=[];
+    for(const [key,path] of Object.entries(tools)){
+        await vm.create_file("/.axyon-"+key,bytes(images[key]));
+        install.push("cp .axyon-"+key+" "+path);
+    }
+    install.push("chmod 755 /lib/ld-musl-i386.so.1 /bin/micropython /bin/qjs","rm .axyon-musl .axyon-ffi .axyon-mpy .axyon-qjs");
+    vm.serial0_send("stty -echo; export PS1='' TERM=dumb; cd /mnt && "+install.join(" && ")+" && printf '\\036OK\\037'\n");
+    for(let i=0;i<500 && !bootText.includes("\x1eOK\x1f");i++) await new Promise(r=>setTimeout(r,50));
     if(!bootText.includes("\x1eOK\x1f")) throw Error("O shell não respondeu. Reinicie pelo ⓘ.");
     for(const f of initial) await write(f.name, bytes(f.data||""),f.dir,f.mode);
     initial=[];
@@ -339,6 +347,13 @@ $("save").onclick=async()=>{
     } catch(e) {err(e)}
 };
 $("show").onclick=async()=>{await $("save").onclick(); if(prevPage==="files")page("preview")};
+$("testFile").onclick=async()=>{
+    const name=$("filename").value.trim();
+    const interpreter=new Map([["py","micropython"],["js","qjs"],["lua","lua"],["sh","sh"]]).get(name.split(".").pop().toLowerCase());
+    if(!interpreter)return fail("Dê ao arquivo uma extensão .py, .js, .lua ou .sh.");
+    await $("save").onclick();
+    if(prevPage==="files" && page("shell"))fill(interpreter+" './"+name.replaceAll("'","'\\''")+"'");
+};
 $("export").onclick=()=>{
     const name=$("filename").value.trim().split("/").pop() || "nota.txt";
     const data=$("text").disabled?original:base64(enc.encode($("text").value));

@@ -32,6 +32,39 @@ const path=require("node:path"),{pathToFileURL}=require("node:url"),assert=requi
  await click("gHome");await name("Busca");await p.fill("#gSearch","atelie");
  assert.equal(await p.locator(".gTile").count(),1);
  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),393);
+ await click("gHome");await click("gCreate");
+ await p.selectOption("#gBody select",{label:"Equipe"});await click("gBuild");await click("gNew");
+ for (const [i,v] of ["Pessoa","Teste","10","30,50","1000","5"].entries())await p.fill("#gValue"+i,v);
+ await click("gSubmit");await p.waitForSelector("#gProposal");await click("gProposal");
+ assert.match(await p.inputValue("#gDocument"),/Remuneração — 305,00/);
+ assert.match(await p.inputValue("#gDocument"),/Comissão — 50,00/);
+ console.log("Field formulas and percentages OK");
+ await name("‹ Voltar");await click("gRelations");await p.fill("#gDecision","Revisar cada proposta.");
+ await name("Registrar decisão");await p.waitForSelector("#gRelationQuery");
+ await name("Vincular");await p.waitForSelector("#gRelationQuery");
+ await p.getByRole("button",{name:"Remover vínculo",exact:true}).waitFor();
+ assert.match(await p.innerText("#gBody"),/Revisar cada proposta/);
+ console.log("Decisions and related records OK");
+ if(process.argv.includes("--lab")){
+   p.setDefaultTimeout(130000);
+   await click("gHome");await click("gLab");
+   await p.waitForFunction(()=>document.querySelector(".exit"));
+   p.on("dialog",d=>d.accept());
+   for(const id of ["gDiscount","gCounter"]){
+     await click(id);
+     if(id==="gCounter")await p.fill("#gInput","d'água é vida");
+     await click("gToolRun");
+     await p.waitForFunction(()=>document.querySelector(".gOutput").textContent.includes("\n"),null,{timeout:30000});
+     const report=await p.innerText(".gOutput");
+     console.log(report);assert.match(report,/confirmado/);
+     await click("gKeep");await p.waitForSelector("#gToolNew");
+   }
+   assert.equal(await p.locator("#gBody .gTile").count(),4);
+   await click("gDiscount");await p.fill("#gExpected","999");await click("gToolRun");
+   await p.waitForFunction(()=>document.querySelector(".gOutput").textContent.includes("Confira"),null,{timeout:30000});
+   assert.ok(await p.isHidden("#gKeep"));
+   console.log("Storage gated on matching output OK");
+ }
  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
  console.log("30 schemas, money, proposal redaction, forecast, stage, reload, restore, local search and network isolation OK");
  }finally{await b.close()}
